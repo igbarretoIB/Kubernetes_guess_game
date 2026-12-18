@@ -403,6 +403,27 @@ o registro comprova **scale up de 1 para 3**, mas **não comprova scale down**:
 a redução não foi aguardada nessa medição. O procedimento da seção 5.3
 permite realizar e registrar esse teste separadamente.
 
+**Novo teste em 18/12/2026.** No mesmo cluster de laboratório, foi criado
+um Pod temporário `teste-hpa` para gerar carga; após observar três réplicas,
+o Pod de carga foi removido. Em consulta posterior, `kubectl -n guessgame
+describe hpa guessgame-backend` mostrou, em trecho:
+
+```text
+Deployment pods:  1 current / 1 desired
+AbleToScale     True   ReadyForNewScale
+ScalingActive   True   ValidMetricFound
+ScalingLimited  False  DesiredWithinRange
+Normal  SuccessfulRescale  8m25s  horizontal-pod-autoscaler  New size: 3; reason: cpu resource utilization (percentage of request) above target
+Normal  SuccessfulRescale  2m25s  horizontal-pod-autoscaler  New size: 1; reason: All metrics below target
+```
+
+Outra consulta a `kubectl -n guessgame get hpa guessgame-backend` mostrou
+`cpu: 1%/50%` e uma réplica. Os eventos registram aumento de 1 para 3 e
+posterior redução para 1 nesse teste; as idades são relativas à consulta.
+O histórico de 16/12 acima permanece limitado ao que foi observado naquela
+data. Comandos, saídas intermediárias e distribuição dos Pods estão no
+[Guia do Usuário](../guia_do_usuario.md#7-testar-autoscaling-do-backend).
+
 ### 5.5. Registros reais — Ubuntu no WSL
 
 No mesmo dia, o Ubuntu WSL acessou o cluster **já existente** pelo kubeconfig

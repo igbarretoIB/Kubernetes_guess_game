@@ -13,9 +13,8 @@ site_dir: site
 theme:
   name: material
   language: pt-BR
-  logo: assets/docker_logo.png
-  favicon: assets/docker_logo.png
-
+  logo: assets/kubernetes-logo.png
+  favicon: assets/kubernetes-logo.png
   features:
     - navigation.tabs
     - navigation.instant
