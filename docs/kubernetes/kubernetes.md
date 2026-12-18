@@ -679,6 +679,9 @@ destrutivas.
 
 ### Autoscaling: HPA e Metrics Server
 
+Para instalação, manifesto, configuração e testes de scale up e scale down,
+consulte também o [guia completo do HPA](hpa.md).
+
 O **HorizontalPodAutoscaler** aumenta ou reduz o número desejado de réplicas
 do recurso alvo. O HPA do Guess Game aponta para o Deployment
 `guessgame-backend`, consulta CPU via API de métricas e usa:
@@ -1129,7 +1132,7 @@ k3d v5.8.3, k3s v1.31.5+k3s1 e Helm v4.0.5. O cluster de teste chamava-se
 `guessgame-lab`, com um servidor e um agente. Foi usado um kubeconfig isolado;
 para contornar o endereço inacessível `host.docker.internal`, o servidor
 nesse arquivo foi ajustado para `127.0.0.1`. Os trechos abaixo foram
-selecionados das saídas reais; não representam uma execução na OVA do curso.
+selecionados das saídas reais dessa execução local; a OVA não foi utilizada.
 
 ### Publicação e disponibilidade das imagens
 

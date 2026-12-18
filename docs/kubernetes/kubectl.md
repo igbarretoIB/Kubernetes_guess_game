@@ -123,6 +123,11 @@ normalmente adiciona o contexto `k3d-guessgame`, salvo opções diferentes.
 
 ## 3. Instalação do kubectl
 
+O [guia do usuário](../guia_do_usuario.md#11-configurar-as-ferramentas)
+reúne a preparação completa de Docker, Git, k3d, kubectl e Helm para
+Windows e Linux/WSL. O kubectl precisa ser instalado apenas se estiver
+ausente ou se a versão existente for incompatível com o cluster.
+
 Antes de instalar, verifique se a ferramenta já está disponível:
 
 ```bash
@@ -183,24 +188,32 @@ Não sobrescreva um `kubectl.exe` existente. O diretório abaixo é criado
 especificamente para essa versão; se ele já existir, o comando interrompe.
 
 ```powershell
-$versao = 'v1.31.5'
-$pasta = Join-Path $HOME 'kubectl-v1.31.5'
-New-Item -ItemType Directory -Path $pasta -ErrorAction Stop
-Set-Location $pasta
-curl.exe --fail --location --output kubectl.exe "https://dl.k8s.io/release/$versao/bin/windows/amd64/kubectl.exe"
-curl.exe --fail --location --output kubectl.exe.sha256 "https://dl.k8s.io/release/$versao/bin/windows/amd64/kubectl.exe.sha256"
-```
-
-Verifique se os dois downloads terminaram sem erros. Em seguida compare o
-SHA-256 do binário com o arquivo de verificação da **mesma versão**:
-
-```powershell
-$esperado = (Get-Content .\kubectl.exe.sha256 -Raw).Trim()
-$obtido = (Get-FileHash .\kubectl.exe -Algorithm SHA256).Hash
-if ($esperado -ne $obtido) { throw 'Checksum não confere. Não execute o arquivo.' }
+& {
+$ErrorActionPreference = 'Stop'
+$kubectlDir = Join-Path $HOME 'kubectl-v1.31.5'
+New-Item -ItemType Directory -Path $kubectlDir -ErrorAction Stop
+for ($tentativa = 1; $tentativa -le 3; $tentativa++) {
+    try {
+        Invoke-WebRequest -UseBasicParsing -Uri 'https://dl.k8s.io/release/v1.31.5/bin/windows/amd64/kubectl.exe' -OutFile "$kubectlDir\kubectl.exe"
+        break
+    } catch {
+        if ($tentativa -eq 3) { throw }
+        Write-Warning "Tentativa $tentativa falhou: $($_.Exception.Message). Tentando novamente."
+        Start-Sleep -Seconds 2
+    }
+}
+Invoke-WebRequest -UseBasicParsing -Uri 'https://dl.k8s.io/release/v1.31.5/bin/windows/amd64/kubectl.exe.sha256' -OutFile "$kubectlDir\kubectl.exe.sha256"
+if ((Get-Content "$kubectlDir\kubectl.exe.sha256" -Raw).Trim() -ne (Get-FileHash "$kubectlDir\kubectl.exe" -Algorithm SHA256).Hash) { throw 'Checksum do kubectl não confere.' }
 Write-Output 'Checksum SHA-256 confirmado.'
-.\kubectl.exe version --client
+& "$kubectlDir\kubectl.exe" version --client
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao executar kubectl.' }
+}
 ```
+
+Cole o bloco completo. O binário é baixado diretamente da fonte oficial,
+com até três tentativas em caso de falha. O checksum da mesma versão é
+comparado antes da execução. Se o download ou a verificação falhar, não
+execute o arquivo parcial: investigue a conexão e tente em outro diretório.
 
 Saída **ilustrativa**:
 
@@ -209,16 +222,22 @@ Checksum SHA-256 confirmado.
 Client Version: v1.31.5
 ```
 
+No teste em Windows, uma tentativa de download apresentou falha de
+descriptografia; em outra execução, o download, a comparação do SHA-256 e
+`kubectl version --client` foram concluídos. Falhas de conexão podem exigir
+nova tentativa mesmo com este método.
+
 O checksum ajuda a detectar corrupção ou alteração no download; obtenha
 binário e checksum de fontes oficiais confiáveis. Para usar esse executável
 sem `.\` **somente na sessão atual**, acrescente sua pasta ao início do PATH:
 
 ```powershell
-$env:Path = "$pasta;$env:Path"
+$env:Path = "$(Join-Path $HOME 'kubectl-v1.31.5');$env:Path"
 Get-Command kubectl
 kubectl version --client
 ```
 
+Se escolheu outro diretório, substitua o caminho no comando pelo utilizado.
 Abra um novo terminal para voltar ao PATH anterior. Para uma instalação
 persistente, siga a documentação oficial e as políticas do computador;
 considere possíveis instalações do Docker Desktop ou Rancher Desktop que

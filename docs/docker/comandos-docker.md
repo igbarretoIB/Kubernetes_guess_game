@@ -65,14 +65,31 @@ O Docker CLI envia uma solicitação ao Docker Daemon, que consulta os container
 
 No Windows, o Docker Desktop normalmente utiliza o WSL 2 para executar o ambiente Linux necessário aos containers Linux.
 
+### 1.3. Instalação para o Guess Game
+
+No Windows, instale e inicie o
+[Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/)
+com containers Linux. Para usar uma distribuição WSL, habilite sua integração
+nas configurações do Docker Desktop. No Ubuntu nativo ou na OVA, consulte a
+[instalação do Docker Engine](https://docs.docker.com/engine/install/ubuntu/)
+e do [plugin Compose](https://docs.docker.com/compose/install/linux/).
+Verifique instalações existentes antes de alterá-las.
+
+O [guia do usuário](../guia_do_usuario.md#11-configurar-as-ferramentas)
+reúne a preparação de Docker, Git, k3d, kubectl e Helm para Windows e
+Linux/WSL. Docker executa os nós do k3d; Compose é usado para servir a
+documentação, separadamente do chart.
+
 Para verificar se o Docker está funcionando:
 
 ```powershell
 docker version
 docker info
+docker compose version
 ```
 
-O primeiro comando apresenta informações sobre o cliente e o servidor Docker. O segundo apresenta informações gerais do ambiente Docker.
+O primeiro comando deve mostrar cliente e servidor Docker. O segundo apresenta
+informações gerais; o terceiro confirma que o Compose está disponível.
 
 ---
 

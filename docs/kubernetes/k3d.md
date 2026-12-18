@@ -181,6 +181,11 @@ regra de diferença de versão estão no [guia do kubectl](kubectl.md).
 
 ## 4. Como instalar k3d
 
+Para a sequência completa de preparação do Docker, Git, k3d, kubectl e
+Helm, consulte também [Configurar as ferramentas](../guia_do_usuario.md#11-configurar-as-ferramentas).
+Instale o k3d apenas se ele estiver ausente ou for incompatível com o
+ambiente; não é necessário repetir o download a cada execução.
+
 Primeiro, confirme se o k3d já está instalado:
 
 ```bash
@@ -202,27 +207,25 @@ arquivo apropriado da release oficial. O procedimento cria um diretório
 próprio para evitar sobrescrever uma instalação existente:
 
 ```powershell
-$versao = 'v5.8.3'
-$pasta = Join-Path $HOME 'k3d-v5.8.3'
-New-Item -ItemType Directory -Path $pasta -ErrorAction Stop
-Set-Location $pasta
-curl.exe --fail --location --output k3d.exe "https://github.com/k3d-io/k3d/releases/download/$versao/k3d-windows-amd64.exe"
-curl.exe --fail --location --output checksums.txt "https://github.com/k3d-io/k3d/releases/download/$versao/checksums.txt"
-```
-
-Se o diretório já existir, pare e escolha outro; não sobrescreva arquivos
-existentes. Confirme que **ambos os downloads concluíram sem erros**. Em
-seguida, compare o SHA-256 com a entrada correspondente na lista oficial:
-
-```powershell
-$linha = Select-String -Path .\checksums.txt -Pattern 'k3d-windows-amd64\.exe$'
-if (@($linha).Count -ne 1) { throw 'Entrada de checksum não encontrada ou ambígua.' }
-$esperado = ($linha.Line -split '\s+')[0]
-$obtido = (Get-FileHash .\k3d.exe -Algorithm SHA256).Hash
-if ($esperado -ne $obtido) { throw 'Checksum não confere. Não execute o arquivo.' }
+& {
+$ErrorActionPreference = 'Stop'
+$k3dDir = Join-Path $HOME 'k3d-v5.8.3'
+New-Item -ItemType Directory -Path $k3dDir -ErrorAction Stop
+Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/k3d-io/k3d/releases/download/v5.8.3/k3d-windows-amd64.exe' -OutFile "$k3dDir\k3d.exe"
+Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/k3d-io/k3d/releases/download/v5.8.3/checksums.txt' -OutFile "$k3dDir\checksums.txt"
+$linha = Select-String -Path "$k3dDir\checksums.txt" -Pattern 'k3d-windows-amd64\.exe$'
+if (@($linha).Count -ne 1) { throw 'Checksum do k3d ausente ou ambíguo.' }
+if (($linha.Line -split '\s+')[0] -ne (Get-FileHash "$k3dDir\k3d.exe" -Algorithm SHA256).Hash) { throw 'Checksum do k3d não confere.' }
 Write-Output 'Checksum SHA-256 confirmado.'
-.\k3d.exe version
+& "$k3dDir\k3d.exe" version
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao executar k3d.' }
+}
 ```
+
+Se o diretório já existir, escolha outro; não sobrescreva arquivos existentes.
+Cole o bloco completo: ele compara o SHA-256 com a lista oficial antes de
+executar o binário. Se algum download ou a verificação falhar, não execute o
+arquivo parcial; investigue a conexão e tente em outro diretório.
 
 Saída **ilustrativa**:
 
@@ -237,11 +240,12 @@ fontes oficiais confiáveis. Para usar `k3d` sem `.\` apenas no terminal
 atual:
 
 ```powershell
-$env:Path = "$pasta;$env:Path"
+$env:Path = "$(Join-Path $HOME 'k3d-v5.8.3');$env:Path"
 Get-Command k3d
 k3d version
 ```
 
+Se escolheu outro diretório, substitua o caminho no comando pelo utilizado.
 Em um novo terminal, essa mudança temporária deixa de valer. Para instalação
 persistente, siga a documentação oficial e as políticas do computador.
 Instaladores como Chocolatey ou Scoop também são documentados oficialmente,
@@ -407,7 +411,8 @@ NAME   ROLE   CLUSTER   STATUS
 ```
 
 Um registry local é opcional e não é utilizado para a entrega do Guess Game:
-o projeto depende das imagens públicas no Docker Hub do aluno.
+o frontend e o backend usam imagens públicas no Docker Hub do aluno, e o
+PostgreSQL usa a imagem oficial `postgres:16-alpine`.
 
 ## 7. Criar e acessar um cluster para o Guess Game
 
@@ -771,7 +776,8 @@ qualquer planejamento de remoção.
 
 ### 11.1. Imagens públicas do Guess Game
 
-O chart referencia imagens versionadas no Docker Hub do aluno. Os nós k3s
+O chart referencia imagens versionadas do frontend e backend no Docker Hub
+do aluno e a imagem oficial `postgres:16-alpine`. Os nós k3s
 baixam as imagens necessárias quando o runtime e a política de pull exigem.
 Por isso, a entrega pode ser avaliada sem reconstruí-las.
 
@@ -960,9 +966,9 @@ replicas=1 cpu=132%
 replicas=3 cpu=501%
 ```
 
-O Pod de carga foi removido após o teste. Esses resultados demonstram aquela
-execução local; não são evidência de execução na OVA. O detalhamento e os
-comandos de validação estão na seção 12 do
+O Pod de carga foi removido após o teste. Os resultados correspondem à
+execução local no Windows descrita acima. O detalhamento e os comandos de
+validação estão na seção 12 do
 [guia Kubernetes](kubernetes.md).
 
 ## 16. Referências oficiais

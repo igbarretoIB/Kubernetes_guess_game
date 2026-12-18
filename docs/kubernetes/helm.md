@@ -9,8 +9,8 @@ execução.
 
 !!! note "Ambiente das evidências"
     As evidências são do cluster local `guessgame-lab`, no Windows, com
-    k3d, k3s e Helm v4.0.5, em 16/12/2026. Não comprovam execução na OVA
-    do curso. Nomes, tempos, IPs e resultados de métricas podem mudar.
+    k3d, k3s e Helm v4.0.5, em 16/12/2026. A OVA do curso não foi utilizada.
+    Nomes, tempos, IPs e resultados de métricas podem mudar.
     A instalação de avaliação documentada no README usa o cluster
     `guessgame`, com contexto usual `k3d-guessgame`.
 
@@ -110,12 +110,23 @@ inclusive quando usar `--namespace`.
 Consulte as instruções oficiais e atualizadas para
 [instalar o Helm](https://helm.sh/docs/intro/install/). Escolha o método
 adequado para Linux na OVA ou para Windows e valide a origem do instalador.
-Depois, abra um novo terminal se necessário e execute:
+No Windows, se o Helm ainda não estiver instalado, é possível usar WinGet:
+
+```powershell
+winget install --id Helm.Helm --exact
+```
+
+No Linux/WSL, o [guia do usuário](../guia_do_usuario.md#11-configurar-as-ferramentas)
+apresenta o download do binário oficial, verificação do checksum e
+configuração temporária do PATH. Ele também reúne os pré-requisitos para
+Windows. Em ambos os sistemas, não reinstale o Helm se já houver uma versão
+compatível. Depois, abra um novo terminal se necessário e execute:
 
 ```bash
 helm version --short
-kubectl config current-context
 ```
+
+Após criar o cluster, confira também `kubectl config current-context`.
 
 No laboratório, a versão observada foi:
 

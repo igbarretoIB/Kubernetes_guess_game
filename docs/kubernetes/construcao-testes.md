@@ -4,13 +4,13 @@ Este documento registra a construção do ambiente e as verificações
 executadas em **16/12/2026**. Ele reúne comandos, trechos de código e saídas
 observadas para os componentes do k3d, do k3s e do Guess Game.
 
-!!! note "Escopo das evidências"
-    Os resultados correspondem ao cluster local `guessgame-lab`, no Windows;
-    **não são evidência de execução na OVA do curso**. A construção ocorreu
-    inicialmente por volta de 20h42 e as verificações desta página foram
-    repetidas a partir de aproximadamente 21h19, no horário local.
-    Tempos, IPs, nomes de Pods e valores de métricas mudam em novas execuções.
-    Saídas longas são identificadas como trechos quando foram reduzidas.
+!!! note "Ambiente das evidências"
+    O cluster `guessgame-lab` foi criado no Windows, por volta de 20h42;
+    as verificações foram repetidas a partir de aproximadamente 21h19,
+    no horário local. A seção 10.6 registra testes adicionais a partir do
+    Ubuntu WSL, conectado ao mesmo cluster. A OVA do curso não foi utilizada.
+    Tempos, IPs, nomes de Pods e métricas variam entre execuções; saídas
+    reduzidas são identificadas como trechos.
 
 !!! warning "Antes de reproduzir"
     Os testes de carga e de reinicialização alteram o ambiente e podem causar
@@ -978,9 +978,11 @@ saída antiga. É necessário `curl`, Python 3 e port-forward ativo.
 
 Em 16/12/2026, foi usado o Ubuntu WSL com `kubectl` Linux `v1.31.5` e Helm
 `v4.0.5`, conectados ao cluster **já existente** `guessgame-lab` por uma
-cópia isolada do kubeconfig. Os comandos Linux de lint, verificação de nós,
-API, componentes, rede, partida, reconciliação e carga foram executados;
-os resultados a seguir são trechos reais, não uma instalação limpa:
+cópia isolada do kubeconfig. O Docker do Windows executava o cluster; o
+Docker Engine não estava acessível diretamente no WSL. Foram executados os
+comandos Linux de lint, verificação de nós, API, componentes, rede, partida,
+reconciliação e carga. A criação de cluster e a instalação completa a partir
+de clone limpo não foram testadas nesse ambiente. Trechos observados:
 
 ```text
 k3d-guessgame-lab-agent-0    Ready
@@ -1033,11 +1035,8 @@ Uma tentativa anterior de consulta SQL falhou por aspas incorretas no
 comando do teste. O comando foi corrigido e o teste foi refeito com uma
 nova partida; não se considerou a tentativa com erro como sucesso.
 
-O Docker Engine não estava acessível diretamente nessa distribuição WSL;
-portanto **não** foram testados nela a criação de um cluster novo, um clone
-limpo ou a instalação completa pelo README. O cluster k3d continuou rodando
-no Docker do Windows. Em sua própria distribuição, configure a integração
-Docker e teste esses passos antes de considerar a entrega reproduzida.
+Para reproduzir o roteiro completo em outra distribuição WSL, configure sua
+integração com o Docker e verifique o acesso ao servidor com `docker version`.
 
 ## 11. Resumo e limites
 
