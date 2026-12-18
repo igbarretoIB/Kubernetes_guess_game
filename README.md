@@ -372,8 +372,14 @@ Use `guessgame-lab` como o único nome de cluster deste projeto. Se ele não
 aparecer na listagem, crie-o:
 
 ```text
-k3d cluster create guessgame-lab --servers 1 --agents 1 --wait
+k3d cluster create guessgame-lab --servers 1 --agents 1 --api-port 127.0.0.1:6443 --wait
 ```
+
+O endpoint da API fica vinculado ao loopback do computador e usa a porta
+`6443`. Nesta execução no Windows, a porta dinâmica selecionada anteriormente
+(`64588`) estava em uma faixa TCP reservada pelo sistema e não foi publicada
+pelo Docker. Se `6443` já estiver ocupada, escolha uma porta local livre fora
+das faixas excluídas do Windows e use-a de forma consistente.
 
 Se já existir e estiver parado, inicie-o. Pule este comando se o cluster
 estiver ativo:
@@ -433,6 +439,38 @@ O backend usa `igbarretoib/guessgame-backend:k8s-1.0.1`, o frontend
 O arquivo `k8s/guessgame/values.yaml` define imagens, recursos e HPA; os
 templates em `k8s/guessgame/templates/` descrevem os objetos. O chart usa
 nomes fixos: não instale outra release dele no mesmo namespace.
+
+#### Windows: reaproveitar imagens locais se o pull falhar
+
+Se o Docker Hub não responder e as três imagens já estiverem no cache do
+Docker Engine usado pelo k3d, transfira-as sem rebuild. Este procedimento foi
+validado com k3d 5.8.3, Docker Linux/amd64 e PowerShell. O modo padrão de
+importação apresentou `content digest ... not found` neste ambiente; salvar
+as imagens em arquivos e importar com `--mode direct` funcionou:
+
+```powershell
+$k3d = Join-Path $HOME 'k3d-v5.8.3-verificado\k3d.exe'
+$postgresArchive = Join-Path $env:TEMP 'guessgame-postgres-16-alpine-amd64.tar'
+$gameArchive = Join-Path $env:TEMP 'guessgame-k8s-images-amd64.tar'
+
+docker image save --platform linux/amd64 -o $postgresArchive postgres:16-alpine
+& $k3d image import --cluster guessgame-lab --mode direct $postgresArchive
+
+docker image save --platform linux/amd64 -o $gameArchive `
+  igbarretoib/guessgame-backend:k8s-1.0.1 `
+  igbarretoib/guessgame-frontend:k8s-1.0.0
+& $k3d image import --cluster guessgame-lab --mode direct $gameArchive
+
+helm upgrade --install guessgame .\k8s\guessgame `
+  --namespace guessgame --create-namespace --wait --timeout 10m
+
+Remove-Item $postgresArchive, $gameArchive
+```
+
+Use isso apenas como recuperação do laboratório quando a cópia local já
+existe; a avaliação normal deve baixar as imagens públicas do Docker Hub.
+Se uma imagem não estiver no cache, corrija o acesso ao registry; não
+reconstrua nem altere as tags publicadas para contornar o erro.
 
 O chart cria três Deployments e Services, um ConfigMap do NGINX, um Secret
 didático, um PVC para PostgreSQL e o HPA do backend. O k3s normalmente
@@ -704,8 +742,9 @@ kubectl -n guessgame describe hpa guessgame-backend
 
 O esperado é aumentar de 1 até no máximo 3 réplicas e manter Pods prontos.
 Se não escalar, não declare sucesso: investigue métricas e eventos. A volta
-para uma réplica pode levar vários minutos. Na execução registrada, o backend
-escalou de 1 para 3; a redução não foi comprovada na última consulta documentada.
+para uma réplica pode levar vários minutos por causa da janela de estabilização
+do HPA. Na execução registrada, o backend passou de 2 para 3 sob carga e
+retornou a 1 depois que a carga foi removida e a janela terminou.
 
 ### 8. Testar persistência após reinícios
 
@@ -718,10 +757,16 @@ kubectl -n guessgame rollout restart deployment/guessgame-database
 kubectl -n guessgame rollout status deployment/guessgame-database --timeout=180s
 kubectl -n guessgame rollout restart deployment/guessgame-backend
 kubectl -n guessgame rollout status deployment/guessgame-backend --timeout=180s
+kubectl -n guessgame get replicasets,pods -l app=guessgame-backend -o wide
+kubectl -n guessgame get endpoints backend -o wide
 kubectl -n guessgame get pvc guessgame-database
 ```
 
-Repita o comando de palpite da etapa 5 no mesmo terminal, usando `$GAME_ID`.
+Antes de enviar tráfego, confirme que os Pods novos estão `Ready`, o
+ReplicaSet antigo está com `DESIRED 0` e o Service `backend` lista os
+endpoints prontos. Aguarde 10 segundos para a propagação após a substituição.
+Em PowerShell use `Start-Sleep -Seconds 10`; em Linux/WSL use `sleep 10`.
+Repita então o comando de palpite da etapa 5 no mesmo terminal, usando `$GAME_ID`.
 Ele deve retornar `Correct` e o PVC deve continuar `Bound`. Não copie IDs de
 uma execução anterior. Isso demonstra persistência após esses reinícios no
 mesmo cluster; não é backup nem prova sobrevivência à exclusão do PVC.
@@ -739,7 +784,10 @@ Conceitos e estrutura estão nos guias de
 [manifestos](docs/kubernetes/manifestos.md), [Helm](docs/kubernetes/helm.md)
 e [HPA](docs/kubernetes/hpa.md).
 Para validar a instalação de ponta a ponta, reproduza o roteiro em um clone
-limpo e registre os resultados; essa validação ainda está pendente.
+limpo com acesso ao Docker Hub. Na validação local de 18/12/2026, todos os
+passos funcionais deste roteiro passaram; os três pulls públicos também
+foram forçados com `imagePullPolicy: Always`. O cluster e o PVC existentes
+foram mantidos, portanto uma recriação destrutiva do cluster não foi feita.
 
 ---
 
@@ -924,6 +972,13 @@ curl -I http://localhost:8081
 
 Para validar a persistencia e o balanceamento de forma funcional, crie uma partida pela interface e envie palpites. As requisicoes podem chegar a replicas diferentes; como todas usam o mesmo PostgreSQL, o identificador criado deve continuar valido. A configuracao de balanceamento tambem pode ser inspecionada com `docker compose exec frontend nginx -T`.
 
+Depois de reiniciar ou recriar replicas do backend, aguarde-as ficarem
+`healthy` e confirme `GET /health`. O NGINX consulta novamente o DNS do
+Docker periodicamente (`valid=10s`); uma requisicao imediatamente após a
+troca pode retornar `502` enquanto o endereço upstream antigo é atualizado.
+Se isso acontecer, verifique a saúde das replicas e repita a chamada após a
+atualização, antes de concluir que houve perda de dados.
+
 O teste de reinicializacao deve ser feito em ambiente de desenvolvimento, encerrando o processo principal de apenas uma replica. No ambiente utilizado para validar este projeto, a replica foi identificada pelo PID do host e o processo foi encerrado por um container auxiliar com o namespace de processos do host:
 
 ```powershell
@@ -956,6 +1011,27 @@ No teste realizado, a replica voltou a executar, ficou saudável e apresentou `R
 | Persistencia PostgreSQL | Consulta `COUNT(*)` retornou 8 partidas antes e depois de reiniciar o banco | Aprovado |
 
 Os resultados acima correspondem aos testes executados no ambiente de desenvolvimento desta entrega. O teste de persistencia reiniciou somente o servico `database`; o volume `postgres_data` nao foi removido.
+
+### Kubernetes: execução validada em 18/12/2026
+
+Após a troca do adaptador USB Wi-Fi, o pull de `postgres:16-alpine` pelo
+Docker Hub voltou a funcionar. A validação forçou `imagePullPolicy: Always`
+em Pods temporários para PostgreSQL, backend e frontend; os três foram
+baixados e iniciaram sem rebuild. O `helm upgrade --install` concluiu com
+release `deployed` (revisão 3), os dois nós ficaram `Ready` e o PVC
+permaneceu `Bound`.
+
+O roteiro Kubernetes deste README foi repetido: Pods de teste executaram em
+server e agent; DNS, EndpointSlices, PostgreSQL, API e frontend passaram;
+pela interface no navegador foi criada uma partida e o palpite retornou
+`Correct`; o teste de reconciliação substituiu o Pod; o HPA escalou de 1
+para 3 réplicas sob carga e voltou a 1 depois do cooldown; e a mesma partida
+continuou válida após reiniciar banco e backend. Na persistência, o teste
+esperou os Pods e endpoints estabilizarem antes de repetir o palpite.
+
+O cluster existente e o PVC foram preservados; não foi necessário apagar
+dados para validar os pulls diretos, pois os Pods temporários usaram
+`imagePullPolicy: Always`.
 
 ## 9. Encerramento
 

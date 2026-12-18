@@ -628,35 +628,51 @@ gravações e documentos, pois pode revelar credenciais.
 
 ### 8.3. Problema de endereço no Windows
 
-Em alguns ambientes Docker no Windows, o kubeconfig pode apontar para
-`host.docker.internal` e o cliente não conseguir acessar esse endereço.
-Verifique primeiro a porta publicada do load balancer:
+Nesta execução, o k3d escolheu a porta `64588` para o load balancer. O
+Windows tinha essa porta em uma faixa TCP excluída; o container aparecia
+ativo, mas a porta não era publicada e o `kubectl` recebia conexão recusada.
+O mapeamento de `host.docker.internal` no arquivo `hosts` também apontava
+para um endereço antigo, mas alterar esse nome não corrigia a porta reservada.
+
+Confirme as faixas excluídas e a publicação atual da porta:
 
 ```powershell
+netsh interface ipv4 show excludedportrange protocol=tcp
 docker port k3d-guessgame-lab-serverlb
 ```
 
-Saída **observada** após a recriação de 18/12:
+Na execução com falha, `64588` pertencia à faixa excluída `64443–64642` e
+`docker port` não listava um endereço/porta publicados. Não altere o
+kubeconfig para apontar a uma porta que não está publicada.
 
-```text
-6443/tcp -> 0.0.0.0:64588
-```
-
-Na recriação de 18/12, o mapeamento observado foi `0.0.0.0:64588`; a porta
-é dinâmica e muda quando o cluster é recriado. O acesso pelo endereço
-`host.docker.internal:64588` falhou nesta execução. Se a porta responder em
-`127.0.0.1` e o certificado do cluster for válido para esse endereço, um
-administrador pode ajustar o servidor **do kubeconfig e cluster corretos**:
+A correção validada foi recriar somente o cluster `guessgame-lab`, usando
+uma porta fixa e local que não estivesse excluída:
 
 ```powershell
-kubectl config set-cluster k3d-guessgame-lab --server=https://127.0.0.1:64588
-kubectl get nodes
+k3d cluster delete guessgame-lab
+k3d cluster create guessgame-lab --servers 1 --agents 1 --api-port 127.0.0.1:6443 --wait
+kubectl config use-context k3d-guessgame-lab
+docker port k3d-guessgame-lab-serverlb
+kubectl get --raw=/readyz --request-timeout=10s
+kubectl get nodes -o wide
 ```
 
-O comando acima é um exemplo com a porta observada, não uma correção já
-validada; confirme porta e certificado no seu ambiente antes de aplicá-lo.
-`kubectl config set-cluster` modifica o kubeconfig atual. Erros de
-certificado devem ser corrigidos na configuração apropriada, não ignorados.
+`k3d cluster delete` remove o cluster e pode apagar seus dados; confirme
+`k3d cluster list` e preserve qualquer PVC/volume necessário antes de
+executá-lo. A saída validada após a recriação foi:
+
+```text
+6443/tcp -> 127.0.0.1:6443
+ok
+NAME                          STATUS
+k3d-guessgame-lab-server-0    Ready
+k3d-guessgame-lab-agent-0     Ready
+```
+
+O kubeconfig passou a usar `https://127.0.0.1:6443`. Se essa porta estiver
+ocupada ou excluída em outro computador, escolha outra porta disponível e
+use-a de forma consistente. Não desative a validação TLS nem altere
+`server:` para um endpoint que não esteja publicado pelo load balancer.
 
 ## 9. Ciclo de vida do cluster
 
@@ -824,6 +840,32 @@ transfere dados para o cluster e consome recursos; consulte
 Esse passo é **opcional para desenvolvimento** e não substitui o requisito
 da entrega: as imagens precisam estar públicas no Docker Hub, e o avaliador
 não deve precisar executar build nem importá-las.
+
+#### Windows: importar o cache por arquivo
+
+Na validação com Windows, Docker Linux/amd64 e k3d 5.8.3, `k3d image import`
+no modo padrão reportou `content digest ... not found` ao transferir a imagem
+local do PostgreSQL. O caminho abaixo foi validado para arquivos exportados
+com a plataforma do nó explicitada:
+
+```powershell
+$k3d = Join-Path $HOME 'k3d-v5.8.3-verificado\k3d.exe'
+$postgresArchive = Join-Path $env:TEMP 'guessgame-postgres-16-alpine-amd64.tar'
+$gameArchive = Join-Path $env:TEMP 'guessgame-k8s-images-amd64.tar'
+
+docker image save --platform linux/amd64 -o $postgresArchive postgres:16-alpine
+& $k3d image import --cluster guessgame-lab --mode direct $postgresArchive
+docker image save --platform linux/amd64 -o $gameArchive `
+  igbarretoib/guessgame-backend:k8s-1.0.1 `
+  igbarretoib/guessgame-frontend:k8s-1.0.0
+& $k3d image import --cluster guessgame-lab --mode direct $gameArchive
+```
+
+Depois da importação, confirme as tags em `ctr -n k8s.io images ls` nos nós
+server e agent e reaplique o Helm chart. Remova apenas os dois arquivos `.tar`
+depois de verificar a instalação. Este é um recurso para recuperar o
+laboratório local com imagens já em cache; a entrega continua dependendo das
+imagens públicas no Docker Hub para uma instalação limpa.
 
 ### 11.3. Registry local
 

@@ -639,7 +639,7 @@ k3d cluster list
 - Se `guessgame-lab` não aparecer, crie-o:
 
   ```text
-  k3d cluster create guessgame-lab --servers 1 --agents 1 --wait
+  k3d cluster create guessgame-lab --servers 1 --agents 1 --api-port 127.0.0.1:6443 --wait
   ```
 
 - Se aparecer e estiver parado, inicie-o. Se estiver ativo, pule este
@@ -683,7 +683,7 @@ chamado `guessgame`, liste e confirme o recurso, exclua-o e então crie
 ```text
 k3d cluster list
 k3d cluster delete guessgame-lab
-k3d cluster create guessgame-lab --servers 1 --agents 1 --wait
+k3d cluster create guessgame-lab --servers 1 --agents 1 --api-port 127.0.0.1:6443 --wait
 kubectl config use-context k3d-guessgame-lab
 ```
 
@@ -693,19 +693,18 @@ e crie-o diretamente. A criação normal seleciona o contexto; o comando
 `use-context` deixa explícita a seleção para os comandos seguintes.
 
 **Saídas observadas — cluster de laboratório `guessgame-lab`, 18/12/2026.**
-O cluster é o único listado e o contexto padrão aponta para ele. O endpoint
-Kubernetes ainda não respondeu nesta execução; não prossiga com Helm até
-que os nós e a API fiquem acessíveis.
+O endpoint dinâmico inicial (`host.docker.internal:64588`) não respondeu.
+No Windows, a porta `64588` estava dentro de uma faixa TCP excluída. O
+cluster foi recriado com `--api-port 127.0.0.1:6443`; a API então ficou
+acessível, os dois nós ficaram `Ready` e `/readyz` retornou `ok`.
 
-!!! warning "Estado atual após a recriação"
-    A listagem do k3d confirma somente os containers/nós do cluster, não o
-    funcionamento da API Kubernetes. Nesta execução, `kubectl get nodes`
-    expirou em `host.docker.internal:64588`; portanto, a API, os objetos
-    Kubernetes e a aplicação ainda não foram validados no cluster recriado.
-    As saídas de instalação, HPA e testes que aparecem adiante foram
-    coletadas antes do reset e são evidência histórica, não o estado atual.
-    Não prossiga com Helm ou testes até resolver o acesso à API e confirmar
-    os nós como `Ready`.
+!!! warning "Estado atual do deploy da aplicação"
+    O pull público de PostgreSQL, backend e frontend foi confirmado com
+    Pods temporários usando `imagePullPolicy: Always`, sem reconstruir ou
+    importar imagens. O Helm está `deployed` (revisão 3), os três
+    Deployments estão disponíveis, o HPA retornou a 1 réplica após a carga
+    e o PVC está `Bound`. Os testes de interface, API, reconciliação e
+    persistência também passaram nesta execução.
 
 ```text
 > k3d cluster list
@@ -716,7 +715,15 @@ guessgame-lab   1/1       1/1      true
 k3d-guessgame-lab
 
 > kubectl get nodes -o wide --request-timeout=20s
-E... Get "https://host.docker.internal:64588/api?timeout=20s": request canceled while waiting for connection
+NAME                          STATUS   ROLES
+k3d-guessgame-lab-server-0    Ready    control-plane,master
+k3d-guessgame-lab-agent-0     Ready    <none>
+
+> kubectl get --raw=/readyz --request-timeout=10s
+ok
+
+> docker port k3d-guessgame-lab-serverlb
+6443/tcp -> 127.0.0.1:6443
 ```
 
 O `k3d cluster list` consulta clusters Docker existentes e não cria nenhum.
@@ -725,7 +732,7 @@ ao ambiente Docker, não à pasta do repositório: clonar o Git em outra pasta
 não cria outro cluster nem altera o contexto kubeconfig.
 
 Quando `guessgame-lab` ainda não existir, o comando
-`k3d cluster create guessgame-lab --servers 1 --agents 1 --wait` solicita
+`k3d cluster create guessgame-lab --servers 1 --agents 1 --api-port 127.0.0.1:6443 --wait` solicita
 um nó server, um agent e aguarda a criação. Saída observada na recriação:
 
 ```text
@@ -738,8 +745,8 @@ Cluster 'guessgame-lab' created successfully!
 As imagens, mensagens de progresso e tempos podem variar. `created
 successfully` indica que o k3d terminou a criação, não que os workloads do
 jogo foram instalados nem que a API está acessível pelo cliente. Se o nome
-já estiver listado, pule a criação. Uma falha de `kubectl get nodes` neste
-ambiente aponta para o endpoint `host.docker.internal:64588`; siga
+já estiver listado, pule a criação. Se a API falhar, confira o endpoint
+publicado e as portas TCP excluídas no Windows; siga
 [diagnóstico do endpoint no Windows](kubernetes/k3d.md#83-problema-de-endereco-no-windows)
 e não prossiga até obter `Ready` e `ok`.
 
@@ -2036,10 +2043,16 @@ kubectl -n guessgame rollout restart deployment/guessgame-database
 kubectl -n guessgame rollout status deployment/guessgame-database --timeout=180s
 kubectl -n guessgame rollout restart deployment/guessgame-backend
 kubectl -n guessgame rollout status deployment/guessgame-backend --timeout=180s
+kubectl -n guessgame get replicasets,pods -l app=guessgame-backend -o wide
+kubectl -n guessgame get endpoints backend -o wide
 kubectl -n guessgame get pvc guessgame-database
 ```
 
-Repita o comando de palpite da etapa 5 no mesmo terminal, usando `$GAME_ID`.
+Confirme que os Pods novos estão `Ready`, o ReplicaSet antigo está com
+`DESIRED 0` e o Service `backend` lista endpoints prontos. Aguarde 10
+segundos para a propagação após a substituição (`Start-Sleep -Seconds 10` no
+PowerShell ou `sleep 10` no Linux/WSL) e então repita o comando de palpite da
+etapa 5 no mesmo terminal, usando `$GAME_ID`.
 Ele deve retornar `Correct` e o PVC deve continuar `Bound`. Não copie IDs de
 uma execução anterior. Isso demonstra persistência após esses reinícios no
 mesmo cluster; não é backup nem prova sobrevivência à exclusão do PVC.
@@ -2089,8 +2102,10 @@ Conceitos e estrutura estão nos guias de
 [Kubernetes](kubernetes/kubernetes.md),
 [manifestos](kubernetes/manifestos.md), [Helm](kubernetes/helm.md)
 e [HPA](kubernetes/hpa.md).
-Para validar a instalação de ponta a ponta, reproduza o roteiro em um clone
-limpo e registre os resultados; essa validação ainda está pendente.
+Na validação local de 18/12/2026, os pulls públicos foram forçados com
+`imagePullPolicy: Always`; o deploy Helm e os testes funcionais, de
+persistência, reconciliação e HPA passaram sem rebuild ou importação de
+imagens. O cluster e o PVC foram mantidos durante a validação.
 
 
 ---
@@ -3353,12 +3368,12 @@ estão na seção 2.4 deste guia. Diferentemente da seção 6, estes testes usam
 
 ### 7.1. Conferir o cluster e a instalação
 
-!!! warning "Resultados históricos"
-    Após a recriação de 18/12, a consulta à API expirou em
-    `host.docker.internal:64588`. Os resultados abaixo foram registrados
-    em execução anterior e não descrevem o estado do cluster recém-criado.
-    Execute os testes somente depois de recuperar o acesso à API e reaplicar
-    o chart, se ainda não estiver instalado.
+!!! warning "Estado desta execução"
+    O deploy Helm está `deployed`; os três Deployments estão disponíveis,
+    o backend voltou de 3 para 1 réplica após o teste de carga e o HPA tem
+    métricas disponíveis (`cpu: 1%/50%`). O PVC está `Bound`. Os pulls
+    públicos dos três tags foram forçados com `imagePullPolicy: Always` e
+    passaram, sem rebuild nem importação de imagens.
 
 No Linux/WSL ou PowerShell:
 
@@ -3375,12 +3390,14 @@ kubectl -n guessgame get endpointslice
 kubectl -n guessgame top pods
 ```
 
-As consultas não criam nem alteram objetos. Na execução anterior ao reset,
-o laboratório `guessgame-lab` mostrou contexto `k3d-guessgame-lab`, dois nós
-`Ready`, `/readyz` igual a `ok`, release `deployed`, três Deployments com
-`1/1` e HPA `cpu: 4%/50%`, mínimo 1, máximo 3, uma réplica. `top pods`
-mostrou CPU e memória daquela amostra. Esses resultados são históricos;
-compare os estados, disponibilidade e réplicas observados na sua execução.
+As consultas não criam nem alteram objetos. O chart passou em `helm lint` e
+`helm upgrade --install` concluiu com release `deployed`. Os pulls diretos
+dos três tags do chart passaram com `imagePullPolicy: Always`, validando o
+acesso ao Docker Hub sem depender das imagens em cache. Durante a carga, o
+HPA escalou de 1 para 3 réplicas e retornou a 1 após o cooldown; o PVC
+permaneceu `Bound`. A partida de teste continuou acessível após reiniciar
+PostgreSQL e backend, aguardando a conclusão dos rollouts e a estabilização
+dos endpoints antes do palpite.
 
 Confirme o contexto do laboratório, os dois nós `Ready`, a resposta `ok`
 da API, a release `deployed`, os Deployments disponíveis, os Pods prontos,
