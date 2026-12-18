@@ -366,18 +366,34 @@ Estes comandos são iguais no Linux e no PowerShell:
 
 ```text
 k3d cluster list
-k3d cluster create guessgame --servers 1 --agents 1
+```
+
+Use `guessgame-lab` como o único nome de cluster deste projeto. Se ele não
+aparecer na listagem, crie-o:
+
+```text
+k3d cluster create guessgame-lab --servers 1 --agents 1 --wait
+```
+
+Se já existir e estiver parado, inicie-o. Pule este comando se o cluster
+estiver ativo:
+
+```text
+k3d cluster start guessgame-lab
+```
+
+Em seguida, selecione o contexto do laboratório e valide:
+
+```text
+kubectl config use-context k3d-guessgame-lab
 kubectl config current-context
 kubectl get nodes -o wide
 kubectl get --raw=/readyz
 ```
 
-Crie o cluster **somente se `guessgame` não existir**. Se já existir, não o
-apague nem o reutilize sem confirmar propriedade e configuração. A criação
-altera normalmente o contexto padrão do kubeconfig. Confirme
-`k3d-guessgame`, dois nós `Ready` e resposta `ok` da API antes de continuar.
-No cluster de teste `guessgame-lab`, os nós observados foram
-`k3d-guessgame-lab-server-0` e `k3d-guessgame-lab-agent-0`.
+Confirme `k3d-guessgame-lab`, dois nós `Ready` e resposta `ok` da API antes
+de continuar. Os nós são `k3d-guessgame-lab-server-0` e
+`k3d-guessgame-lab-agent-0`.
 O servidor fornece o plano de controle e pode também receber Pods; o agente
 executa workloads. Ambos são containers no mesmo host, não alta disponibilidade.
 
@@ -442,18 +458,18 @@ ficaram `1/1` e o PVC `Bound` com `1Gi`.
 
 #### 3.1. Testar execução em cada nó
 
-Confira `kubectl get nodes` antes do teste. Os exemplos usam os nomes do
-cluster `guessgame` criado na etapa 2; se o cluster tiver outro nome, ajuste
-os hostnames. Os blocos criam dois Pods de teste, esperam que estejam
-prontos, mostram logs e nós, e removem apenas os Pods que criaram.
+Confira `kubectl get nodes` antes do teste. Os exemplos usam os hostnames
+do cluster padrão `guessgame-lab` criado na etapa 2. Os blocos criam dois
+Pods de teste, esperam que estejam prontos, mostram logs e nós, e removem
+apenas os Pods que criaram.
 
 **Linux/WSL:**
 
 ```bash
 (
 set -euo pipefail
-server=k3d-guessgame-server-0
-agent=k3d-guessgame-agent-0
+server=k3d-guessgame-lab-server-0
+agent=k3d-guessgame-lab-agent-0
 for name in teste-no-server teste-no-agent; do
   existing=$(kubectl -n guessgame get pod "$name" --ignore-not-found -o name)
   if [ -n "$existing" ]; then echo "Pod $name já existe." >&2; exit 1; fi
@@ -498,7 +514,7 @@ kubectl -n guessgame get pods -l app=teste-nos-k3d -o wide
 
 ```powershell
 $names = @('teste-no-server', 'teste-no-agent')
-$nodes = @('k3d-guessgame-server-0', 'k3d-guessgame-agent-0')
+$nodes = @('k3d-guessgame-lab-server-0', 'k3d-guessgame-lab-agent-0')
 foreach ($name in $names) {
     $existing = kubectl -n guessgame get pod $name --ignore-not-found -o name
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao consultar o Pod' }

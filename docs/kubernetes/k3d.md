@@ -365,7 +365,7 @@ Saída **ilustrativa**:
 
 ```text
 NAME        SERVERS   AGENTS   LOADBALANCER
-guessgame   1/1       1/1      true
+guessgame-lab  1/1     1/1      true
 ```
 
 As colunas mostram nome, quantidade de servidores e agentes em execução em
@@ -382,9 +382,9 @@ Saída **ilustrativa**:
 
 ```text
 NAME                     ROLE           CLUSTER     STATUS
-k3d-guessgame-agent-0    agent          guessgame   running
-k3d-guessgame-server-0   server         guessgame   running
-k3d-guessgame-serverlb   loadbalancer   guessgame   running
+k3d-guessgame-lab-agent-0    agent          guessgame-lab   running
+k3d-guessgame-lab-server-0   server         guessgame-lab   running
+k3d-guessgame-lab-serverlb   loadbalancer   guessgame-lab   running
 ```
 
 O comando lista os nós e auxiliares k3d conhecidos. Para verificar a visão
@@ -426,21 +426,21 @@ k3d cluster list
 kubectl config get-contexts
 ```
 
-Escolha um nome que não esteja em uso. Não apague um cluster existente para
-liberar o nome. Se utilizar outro nome, ajuste os comandos e o contexto
-indicados a seguir.
+O nome padrão e único nos exemplos é `guessgame-lab`. Se ele já existir,
+selecione seu contexto e **não crie outro cluster**. Não apague clusters
+existentes sem autorização.
 
 ### 7.2. `k3d cluster create`
 
 Em um ambiente próprio e autorizado, crie o cluster indicado no README:
 
 ```bash
-k3d cluster create guessgame --servers 1 --agents 1
+k3d cluster create guessgame-lab --servers 1 --agents 1
 ```
 
 O comando **cria recursos Docker e altera o ambiente**:
 
-- `guessgame`: nome do cluster.
+- `guessgame-lab`: nome padrão do cluster.
 - `--servers 1`: cria um nó servidor.
 - `--agents 1`: cria um nó agente.
 - Sem `--image`, o k3d usa sua versão padrão de imagem k3s.
@@ -450,9 +450,9 @@ O comando **cria recursos Docker e altera o ambiente**:
 Trecho de saída **ilustrativa**:
 
 ```text
-INFO ... Creating node 'k3d-guessgame-server-0'
-INFO ... Creating node 'k3d-guessgame-agent-0'
-INFO ... Cluster 'guessgame' created successfully!
+INFO ... Creating node 'k3d-guessgame-lab-server-0'
+INFO ... Creating node 'k3d-guessgame-lab-agent-0'
+INFO ... Cluster 'guessgame-lab' created successfully!
 ```
 
 Depois verifique:
@@ -466,10 +466,10 @@ kubectl get nodes
 Saída **ilustrativa**:
 
 ```text
-k3d-guessgame
+k3d-guessgame-lab
 NAME                    STATUS   ROLES                  VERSION
-k3d-guessgame-server-0  Ready    control-plane,master   v1.31.5+k3s1
-k3d-guessgame-agent-0   Ready    <none>                 v1.31.5+k3s1
+k3d-guessgame-lab-server-0  Ready    control-plane,master   v1.31.5+k3s1
+k3d-guessgame-lab-agent-0   Ready    <none>                 v1.31.5+k3s1
 ```
 
 O tempo para os nós ficarem prontos depende da máquina e do download das
@@ -566,24 +566,26 @@ kubectl config get-contexts
 Saída **ilustrativa**:
 
 ```text
-k3d-guessgame
-CURRENT   NAME            CLUSTER
-*         k3d-guessgame   k3d-guessgame
+k3d-guessgame-lab
+
+CURRENT   NAME                CLUSTER
+*         k3d-guessgame-lab   k3d-guessgame-lab
 ```
 
 É possível especificar o contexto por comando:
 
 ```bash
-kubectl --context k3d-guessgame get nodes
+kubectl --context k3d-guessgame-lab get nodes
 ```
 
-O contexto `k3d-guessgame` só existe se foi criado ou adicionado ao
+O contexto `k3d-guessgame-lab` só existe se foi criado ou adicionado ao
 kubeconfig utilizado.
 
 ### 8.2. Obter kubeconfig isolado
 
-Em um ambiente de teste, é possível criar o cluster sem alterar o kubeconfig
-padrão:
+Em um ambiente de teste, o cluster padrão pode usar um kubeconfig isolado.
+Crie-o apenas se `guessgame-lab` ainda não existir; caso já exista, pule o
+comando de criação e gere/mescle apenas o kubeconfig:
 
 ```bash
 k3d cluster create guessgame-lab --servers 1 --agents 1 \
@@ -631,26 +633,29 @@ Em alguns ambientes Docker no Windows, o kubeconfig pode apontar para
 Verifique primeiro a porta publicada do load balancer:
 
 ```powershell
-docker port k3d-guessgame-serverlb
+docker port k3d-guessgame-lab-serverlb
 ```
 
-Saída **ilustrativa**:
+Saída **observada** após a recriação de 18/12:
 
 ```text
-6443/tcp -> 0.0.0.0:60315
+6443/tcp -> 0.0.0.0:64588
 ```
 
-Se essa porta responder em `127.0.0.1` e o certificado do cluster for válido
-para esse endereço, um administrador pode ajustar o servidor **do
-kubeconfig e cluster corretos**:
+Na recriação de 18/12, o mapeamento observado foi `0.0.0.0:64588`; a porta
+é dinâmica e muda quando o cluster é recriado. O acesso pelo endereço
+`host.docker.internal:64588` falhou nesta execução. Se a porta responder em
+`127.0.0.1` e o certificado do cluster for válido para esse endereço, um
+administrador pode ajustar o servidor **do kubeconfig e cluster corretos**:
 
 ```powershell
-kubectl config set-cluster k3d-guessgame --server=https://127.0.0.1:60315
+kubectl config set-cluster k3d-guessgame-lab --server=https://127.0.0.1:64588
 kubectl get nodes
 ```
 
-Use a porta realmente observada, não necessariamente `60315`. O comando
-modifica o kubeconfig atual; confirme nome do cluster e contexto. Erros de
+O comando acima é um exemplo com a porta observada, não uma correção já
+validada; confirme porta e certificado no seu ambiente antes de aplicá-lo.
+`kubectl config set-cluster` modifica o kubeconfig atual. Erros de
 certificado devem ser corrigidos na configuração apropriada, não ignorados.
 
 ## 9. Ciclo de vida do cluster
@@ -664,13 +669,13 @@ certificado devem ser corrigidos na configuração apropriada, não ignorados.
 ### 9.1. Parar: `k3d cluster stop`
 
 ```bash
-k3d cluster stop guessgame
+k3d cluster stop guessgame-lab
 ```
 
 Trecho de saída **ilustrativa**:
 
 ```text
-INFO ... Stopping cluster 'guessgame'
+INFO ... Stopping cluster 'guessgame-lab'
 ```
 
 O cluster e suas aplicações ficam indisponíveis até serem iniciados
@@ -680,32 +685,36 @@ estratégia de backup.
 ### 9.2. Iniciar: `k3d cluster start`
 
 ```bash
-k3d cluster start guessgame
+k3d cluster start guessgame-lab
 k3d cluster list
+kubectl config use-context k3d-guessgame-lab
+kubectl config current-context
 kubectl get nodes
 ```
 
 Trecho de saída **ilustrativa**:
 
 ```text
-INFO ... Starting cluster 'guessgame'
+INFO ... Starting cluster 'guessgame-lab'
 NAME        SERVERS   AGENTS   LOADBALANCER
-guessgame   1/1       1/1      true
+guessgame-lab  1/1     1/1      true
 ```
 
 Os Pods podem precisar de tempo para ficar prontos. Verifique-os com
 `kubectl -n guessgame get pods` antes de acessar o jogo.
+`kubectl config use-context` seleciona o contexto existente para as próximas
+consultas; confira que a saída de `current-context` é `k3d-guessgame-lab`.
 
 ### 9.3. Excluir: `k3d cluster delete`
 
 ```bash
-k3d cluster delete guessgame
+k3d cluster delete guessgame-lab
 ```
 
 Trecho de saída **ilustrativa**:
 
 ```text
-INFO ... Deleting cluster 'guessgame'
+INFO ... Deleting cluster 'guessgame-lab'
 ```
 
 **Este comando remove o cluster indicado e pode apagar dados locais
@@ -713,6 +722,20 @@ associados.** É uma operação destrutiva: faça backup, confirme o nome e
 obtenha autorização antes de executá-la. Dados em mounts externos podem ter
 ciclo de vida diferente; não presuma que serão removidos ou preservados.
 O comando não é necessário para instalar ou avaliar o projeto.
+
+Se a intenção for substituir o cluster apagado, crie novamente **o mesmo
+nome padrão** e confirme o contexto:
+
+```bash
+k3d cluster create guessgame-lab --servers 1 --agents 1 --wait
+kubectl config use-context k3d-guessgame-lab
+kubectl get nodes
+```
+
+O nome padrão e único em todos os exemplos do projeto é `guessgame-lab`.
+Não execute `k3d cluster create guessgame --servers 1 --agents 1`: esse nome
+não segue o padrão do roteiro e pode criar um cluster que não será usado
+pelos comandos seguintes.
 
 ## 10. Nós: criar, parar e inspecionar
 
@@ -727,8 +750,8 @@ Saída **ilustrativa** do primeiro comando:
 
 ```text
 NAME                     ROLE     CLUSTER     STATUS
-k3d-guessgame-agent-0    agent    guessgame   running
-k3d-guessgame-server-0   server   guessgame   running
+k3d-guessgame-lab-agent-0    agent    guessgame-lab   running
+k3d-guessgame-lab-server-0   server   guessgame-lab   running
 ```
 
 `k3d node list` mostra a perspectiva dos containers; `kubectl get nodes`
@@ -736,11 +759,11 @@ mostra o estado registrado no Kubernetes.
 
 ### 10.2. `k3d node create`
 
-Em um cluster **próprio** chamado `guessgame`, um exemplo de adição de agente
+Em um cluster **próprio** chamado `guessgame-lab`, um exemplo de adição de agente
 é:
 
 ```bash
-k3d node create agente-extra --cluster guessgame --role agent
+k3d node create agente-extra --cluster guessgame-lab --role agent
 ```
 
 Saída **ilustrativa**: mensagens informando a criação e inicialização do
@@ -791,7 +814,7 @@ Para importar uma imagem que **já existe** no Docker local para um cluster
 próprio:
 
 ```bash
-k3d image import igbarretoib/guessgame-backend:k8s-1.0.1 --cluster guessgame
+k3d image import igbarretoib/guessgame-backend:k8s-1.0.1 --cluster guessgame-lab
 ```
 
 Saída **ilustrativa**: mensagens de importação e conclusão. O comando
@@ -898,6 +921,11 @@ Em **16/12/2026**, o projeto foi validado em um cluster local Windows com
 k3d `v5.8.3` e k3s `v1.31.5-k3s1`. O cluster de teste chamava-se
 `guessgame-lab` e foi criado com um servidor, um agente e kubeconfig isolado,
 sem trocar o contexto padrão da máquina.
+
+!!! note "Evidências anteriores ao reset"
+    Esta seção registra uma instalação e testes anteriores. O cluster foi
+    removido e recriado depois; portanto, estes resultados não indicam que a
+    aplicação ou a release Helm estejam atualmente instaladas.
 
 ### 15.1. Versões e criação
 

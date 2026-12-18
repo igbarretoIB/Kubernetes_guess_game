@@ -11,8 +11,8 @@ execução.
     As evidências são do cluster local `guessgame-lab`, no Windows, com
     k3d, k3s e Helm v4.0.5, em 16/12/2026. A OVA do curso não foi utilizada.
     Nomes, tempos, IPs e resultados de métricas podem mudar.
-    A instalação de avaliação documentada no README usa o cluster
-    `guessgame`, com contexto usual `k3d-guessgame`.
+    A instalação de avaliação documentada no README usa o cluster padrão
+    `guessgame-lab`, com contexto usual `k3d-guessgame-lab`.
 
 ## 1. O que é Helm?
 

@@ -337,8 +337,8 @@ e habilita os comandos somente neste terminal; `k3d version` e
 `kubectl version --client` devem mostrar as versões instaladas. `k3d cluster
 list` apenas lista clusters existentes — não cria nem altera nenhum. Na
 máquina de validação, o resultado foi k3d `v5.8.3`, kubectl `v1.31.5` e os
-clusters `guessgame` e `guessgame-lab`. Se suas pastas tiverem outros nomes,
-substitua-os pelos caminhos que você verificou.
+cluster `guessgame-lab`. Se suas pastas tiverem outros nomes, substitua-os
+pelos caminhos que você verificou.
 
 **Leitura dos dois blocos PowerShell.** As linhas de controle `& { ... }`,
 `try`, `catch`, `for` e `if` não produzem saída por si só:
@@ -629,57 +629,104 @@ existir, o Git pode interromper: não apague a pasta existente para prosseguir.
 
 #### 2. Criar e verificar o cluster
 
-Estes comandos são iguais no Linux e no PowerShell:
+Use `guessgame-lab` como o nome padrão e único do cluster deste projeto.
+Primeiro liste os clusters e siga **somente** o caso correspondente:
 
 ```text
 k3d cluster list
-k3d cluster create guessgame --servers 1 --agents 1
+```
+
+- Se `guessgame-lab` não aparecer, crie-o:
+
+  ```text
+  k3d cluster create guessgame-lab --servers 1 --agents 1 --wait
+  ```
+
+- Se aparecer e estiver parado, inicie-o. Se estiver ativo, pule este
+  comando:
+
+  ```text
+  k3d cluster start guessgame-lab
+  ```
+
+O nome padrão e único neste projeto é `guessgame-lab`. Não execute
+`k3d cluster create guessgame --servers 1 --agents 1`: esse nome não segue
+o padrão do roteiro e pode criar um cluster que não será usado pelos
+comandos seguintes.
+
+Depois de criar ou iniciar o cluster, selecione o contexto e valide a API:
+
+```text
+kubectl config use-context k3d-guessgame-lab
 kubectl config current-context
 kubectl get nodes -o wide
 kubectl get --raw=/readyz
 ```
 
-Crie o cluster **somente se `guessgame` não existir**. Se já existir, não o
-apague nem o reutilize sem confirmar propriedade e configuração. A criação
-altera normalmente o contexto padrão do kubeconfig. Confirme
-`k3d-guessgame`, dois nós `Ready` e resposta `ok` da API antes de continuar.
-No cluster de teste `guessgame-lab`, os nós observados foram
+Confirme o contexto `k3d-guessgame-lab`, dois nós `Ready` e resposta `ok`
+da API antes de instalar a aplicação. Os hostnames são
 `k3d-guessgame-lab-server-0` e `k3d-guessgame-lab-agent-0`.
 O servidor fornece o plano de controle e pode também receber Pods; o agente
 executa workloads. Ambos são containers no mesmo host, não alta disponibilidade.
 
+!!! danger "Excluir e criar novamente é destrutivo"
+    Faça isso somente se realmente quiser descartar o laboratório atual.
+    Confirme o nome na saída de `k3d cluster list`: a exclusão remove o
+    cluster e pode apagar volumes e dados locais da aplicação, inclusive
+    os dados do PostgreSQL. Não execute a exclusão se precisar preservar
+    as partidas ou outros dados.
+
+Para recriar **o mesmo cluster de laboratório**, e não criar um cluster
+chamado `guessgame`, liste e confirme o recurso, exclua-o e então crie
+`guessgame-lab` novamente:
+
+```text
+k3d cluster list
+k3d cluster delete guessgame-lab
+k3d cluster create guessgame-lab --servers 1 --agents 1 --wait
+kubectl config use-context k3d-guessgame-lab
+```
+
+Execute `k3d cluster delete guessgame-lab` somente se a listagem confirmar
+que esse é o cluster que deseja remover. Se ele não existir, pule a exclusão
+e crie-o diretamente. A criação normal seleciona o contexto; o comando
+`use-context` deixa explícita a seleção para os comandos seguintes.
+
 **Saídas observadas — cluster de laboratório `guessgame-lab`, 18/12/2026.**
-O contexto abaixo foi acessado com kubeconfig isolado; o roteiro deste guia
-cria `guessgame`, portanto os nomes e endereços serão diferentes.
+O cluster é o único listado e o contexto padrão aponta para ele. O endpoint
+Kubernetes ainda não respondeu nesta execução; não prossiga com Helm até
+que os nós e a API fiquem acessíveis.
+
+!!! warning "Estado atual após a recriação"
+    A listagem do k3d confirma somente os containers/nós do cluster, não o
+    funcionamento da API Kubernetes. Nesta execução, `kubectl get nodes`
+    expirou em `host.docker.internal:64588`; portanto, a API, os objetos
+    Kubernetes e a aplicação ainda não foram validados no cluster recriado.
+    As saídas de instalação, HPA e testes que aparecem adiante foram
+    coletadas antes do reset e são evidência histórica, não o estado atual.
+    Não prossiga com Helm ou testes até resolver o acesso à API e confirmar
+    os nós como `Ready`.
 
 ```text
 > k3d cluster list
 NAME            SERVERS   AGENTS   LOADBALANCER
-guessgame       1/1       1/1      true
 guessgame-lab   1/1       1/1      true
 
 > kubectl config current-context
 k3d-guessgame-lab
 
-> kubectl get nodes -o wide
-NAME                         STATUS   ROLES                  VERSION        CONTAINER-RUNTIME
-k3d-guessgame-lab-agent-0    Ready    <none>                 v1.31.5+k3s1   containerd://1.7.23-k3s2
-k3d-guessgame-lab-server-0   Ready    control-plane,master   v1.31.5+k3s1   containerd://1.7.23-k3s2
-
-> kubectl get --raw=/readyz
-ok
+> kubectl get nodes -o wide --request-timeout=20s
+E... Get "https://host.docker.internal:64588/api?timeout=20s": request canceled while waiting for connection
 ```
 
 O `k3d cluster list` consulta clusters Docker existentes e não cria nenhum.
-Como havia `guessgame` e `guessgame-lab`, a operação correta foi **não**
-executar a criação novamente. Clusters k3d pertencem ao ambiente Docker,
-não à pasta do repositório: clonar o Git em outra pasta não cria um cluster
-novo nem muda os nomes já usados.
+Depois do reset, ele mostrou somente `guessgame-lab`. Clusters k3d pertencem
+ao ambiente Docker, não à pasta do repositório: clonar o Git em outra pasta
+não cria outro cluster nem altera o contexto kubeconfig.
 
-Quando o cluster ainda não existir, o comando
-`k3d cluster create guessgame --servers 1 --agents 1` solicita um nó server,
-um agent e a configuração usual do kubeconfig. Saída observada na criação
-anterior de `guessgame-lab`, com o nome ajustado para aquele teste:
+Quando `guessgame-lab` ainda não existir, o comando
+`k3d cluster create guessgame-lab --servers 1 --agents 1 --wait` solicita
+um nó server, um agent e aguarda a criação. Saída observada na recriação:
 
 ```text
 Creating node 'k3d-guessgame-lab-server-0'
@@ -690,9 +737,11 @@ Cluster 'guessgame-lab' created successfully!
 
 As imagens, mensagens de progresso e tempos podem variar. `created
 successfully` indica que o k3d terminou a criação, não que os workloads do
-jogo foram instalados. Se o nome já estiver listado, pule a criação. Não
-apague nem reutilize cluster existente sem verificar o contexto, os nós,
-as imagens e os dados.
+jogo foram instalados nem que a API está acessível pelo cliente. Se o nome
+já estiver listado, pule a criação. Uma falha de `kubectl get nodes` neste
+ambiente aponta para o endpoint `host.docker.internal:64588`; siga
+[diagnóstico do endpoint no Windows](kubernetes/k3d.md#83-problema-de-endereco-no-windows)
+e não prossiga até obter `Ready` e `ok`.
 
 `kubectl config current-context` imprime um contexto, por exemplo
 `k3d-guessgame-lab`; com kubeconfig ausente ou sem contexto, pode falhar.
@@ -724,22 +773,21 @@ NAME                         ROLE           CLUSTER         STATUS
 k3d-guessgame-lab-agent-0    agent          guessgame-lab   running
 k3d-guessgame-lab-server-0   server         guessgame-lab   running
 k3d-guessgame-lab-serverlb   loadbalancer   guessgame-lab   running
-k3d-guessgame-lab-tools                     guessgame-lab   exited
+k3d-guessgame-lab-tools                     guessgame-lab   running
 ```
 
-O cluster `guessgame` separado também apareceu na listagem da máquina.
-`tools exited` indica que o container auxiliar não estava em execução;
-não é um nó Kubernetes que executa os Pods. Os demais nós e nomes mudam
-por cluster. O segundo comando filtra os containers Docker pelo nome;
-sem correspondências, apenas imprime o cabeçalho da tabela.
+O cluster `guessgame-lab` foi o único na listagem após o reset. `tools` é um
+container auxiliar do k3d, não um nó Kubernetes que executa os Pods. Os
+demais estados mudam com a execução. O segundo comando filtra containers
+Docker pelo nome; sem correspondências, imprime somente o cabeçalho.
 
 Trecho observado no Docker, selecionado para o cluster de laboratório:
 
 ```text
 NAMES                        IMAGE                            STATUS
-k3d-guessgame-lab-serverlb   ghcr.io/k3d-io/k3d-proxy:5.8.3   Up 4 hours
-k3d-guessgame-lab-agent-0    rancher/k3s:v1.31.5-k3s1         Up 4 hours
-k3d-guessgame-lab-server-0   rancher/k3s:v1.31.5-k3s1         Up 4 hours
+k3d-guessgame-lab-serverlb   ghcr.io/k3d-io/k3d-proxy:5.8.3   Up About a minute
+k3d-guessgame-lab-agent-0    rancher/k3s:v1.31.5-k3s1         Up About a minute
+k3d-guessgame-lab-server-0   rancher/k3s:v1.31.5-k3s1         Up About a minute
 ```
 
 O `serverlb` encaminha acesso aos servidores Kubernetes; não é o frontend
@@ -850,6 +898,12 @@ aguarde a coleta e siga o diagnóstico do HPA; não prossiga como se autoscaling
 estivesse validado.
 
 #### 3. Instalar e conferir os componentes
+
+!!! warning "Não instalar enquanto a API estiver inacessível"
+    O cluster recriado ainda não foi validado pela API. Os comandos abaixo
+    descrevem a sequência a executar após confirmar os nós `Ready` e
+    `/readyz` igual a `ok`. Saídas de instalações anteriores são históricas
+    e não comprovam que exista uma release no cluster atual.
 
 **Linux/WSL:**
 
@@ -1402,9 +1456,8 @@ e [estrutura do Helm](kubernetes/helm.md#5-como-os-templates-do-guess-game-funci
 
 ##### 3.1. Testar execução em cada nó
 
-Confira `kubectl get nodes` antes do teste. Os exemplos usam os nomes do
-cluster `guessgame` criado na etapa 2; se o cluster tiver outro nome, ajuste
-os hostnames. Os blocos criam dois Pods de teste, esperam que estejam
+Confira `kubectl get nodes` antes do teste. Os exemplos usam os hostnames
+fixos do cluster `guessgame-lab` criado na etapa 2. Os blocos criam dois Pods de teste, esperam que estejam
 prontos, mostram logs e nós, e removem apenas os Pods que criaram.
 
 **Linux/WSL:**
@@ -1412,8 +1465,8 @@ prontos, mostram logs e nós, e removem apenas os Pods que criaram.
 ```bash
 (
 set -euo pipefail
-server=k3d-guessgame-server-0
-agent=k3d-guessgame-agent-0
+server=k3d-guessgame-lab-server-0
+agent=k3d-guessgame-lab-agent-0
 for name in teste-no-server teste-no-agent; do
   existing=$(kubectl -n guessgame get pod "$name" --ignore-not-found -o name)
   if [ -n "$existing" ]; then echo "Pod $name já existe." >&2; exit 1; fi
@@ -1458,7 +1511,7 @@ kubectl -n guessgame get pods -l app=teste-nos-k3d -o wide
 
 ```powershell
 $names = @('teste-no-server', 'teste-no-agent')
-$nodes = @('k3d-guessgame-server-0', 'k3d-guessgame-agent-0')
+$nodes = @('k3d-guessgame-lab-server-0', 'k3d-guessgame-lab-agent-0')
 foreach ($name in $names) {
     $existing = kubectl -n guessgame get pod $name --ignore-not-found -o name
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao consultar o Pod' }
@@ -3300,6 +3353,13 @@ estão na seção 2.4 deste guia. Diferentemente da seção 6, estes testes usam
 
 ### 7.1. Conferir o cluster e a instalação
 
+!!! warning "Resultados históricos"
+    Após a recriação de 18/12, a consulta à API expirou em
+    `host.docker.internal:64588`. Os resultados abaixo foram registrados
+    em execução anterior e não descrevem o estado do cluster recém-criado.
+    Execute os testes somente depois de recuperar o acesso à API e reaplicar
+    o chart, se ainda não estiver instalado.
+
 No Linux/WSL ou PowerShell:
 
 ```text
@@ -3315,13 +3375,12 @@ kubectl -n guessgame get endpointslice
 kubectl -n guessgame top pods
 ```
 
-As consultas não criam nem alteram objetos. No laboratório `guessgame-lab`,
-em 18/12, as saídas incluíram contexto `k3d-guessgame-lab`, dois nós
+As consultas não criam nem alteram objetos. Na execução anterior ao reset,
+o laboratório `guessgame-lab` mostrou contexto `k3d-guessgame-lab`, dois nós
 `Ready`, `/readyz` igual a `ok`, release `deployed`, três Deployments com
 `1/1` e HPA `cpu: 4%/50%`, mínimo 1, máximo 3, uma réplica. `top pods`
-mostrou CPU e memória atuais. O roteiro não exige que números, IPs, nomes,
-idades ou percentuais coincidam; compare os estados, disponibilidade e
-réplicas com os critérios abaixo.
+mostrou CPU e memória daquela amostra. Esses resultados são históricos;
+compare os estados, disponibilidade e réplicas observados na sua execução.
 
 Confirme o contexto do laboratório, os dois nós `Ready`, a resposta `ok`
 da API, a release `deployed`, os Deployments disponíveis, os Pods prontos,

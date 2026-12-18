@@ -53,9 +53,9 @@ k3d-guessgame-lab
 
 Os comandos desta página não devem ser executados em outro cluster apenas
 por copiar o texto. Confirme o contexto e os nomes antes de cada operação.
-No cluster criado pelo procedimento do README, o nome é `guessgame` e o
-contexto usual é `k3d-guessgame`; nos testes registrados aqui, ambos usam o
-sufixo `-lab`.
+No cluster criado pelo procedimento do README, o nome é `guessgame-lab` e o
+contexto padrão deste projeto é `k3d-guessgame-lab`. O namespace da aplicação
+continua sendo `guessgame`; nome de cluster e namespace são conceitos distintos.
 
 ## 2. Construção do ambiente
 
@@ -819,14 +819,14 @@ impedir a limpeza: confira o namespace após qualquer falha.
 ### 10.1. Um Pod em cada nó
 
 Confira os nomes reais com `kubectl get nodes`. Os valores abaixo correspondem
-ao cluster `guessgame` criado pelo README; adapte-os se estiver usando outro
-nome de cluster. O exemplo cria Pods temporários e os remove ao final:
+ao cluster padrão `guessgame-lab` criado pelo README. O exemplo cria Pods
+temporários e os remove ao final:
 
 ```bash
 (
 set -euo pipefail
-server=k3d-guessgame-server-0
-agent=k3d-guessgame-agent-0
+server=k3d-guessgame-lab-server-0
+agent=k3d-guessgame-lab-agent-0
 for name in teste-no-server teste-no-agent; do
   if [ -n "$(kubectl -n guessgame get pod "$name" --ignore-not-found -o name)" ]; then
     echo "Pod $name já existe; interrompendo." >&2; exit 1

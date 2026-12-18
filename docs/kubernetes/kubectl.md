@@ -113,7 +113,8 @@ O arquivo padrão costuma ser `~/.kube/config` no Linux/macOS e
 
 A variável `KUBECONFIG` pode apontar para outro arquivo; por isso, o arquivo
 padrão nem sempre é o efetivamente utilizado. A criação do cluster k3d
-normalmente adiciona o contexto `k3d-guessgame`, salvo opções diferentes.
+normalmente adiciona o contexto padrão `k3d-guessgame-lab`, salvo opções
+diferentes.
 
 !!! danger "Proteja o kubeconfig"
     O arquivo pode conter certificados, tokens, referências a credenciais e
@@ -384,26 +385,26 @@ kubectl config get-contexts
 Saída **ilustrativa**:
 
 ```text
-k3d-guessgame
+k3d-guessgame-lab
 
-CURRENT   NAME            CLUSTER         AUTHINFO        NAMESPACE
-*         k3d-guessgame   k3d-guessgame   admin@k3d       guessgame
+CURRENT   NAME                CLUSTER             AUTHINFO                 NAMESPACE
+*         k3d-guessgame-lab   k3d-guessgame-lab   admin@k3d-guessgame-lab
 ```
 
 Os nomes e o namespace dependem do kubeconfig. Um asterisco identifica o
 contexto atual. Você pode consultar outro contexto sem mudar o padrão:
 
 ```bash
-kubectl --context k3d-guessgame -n guessgame get pods
+kubectl --context k3d-guessgame-lab -n guessgame get pods
 ```
 
 Altere o contexto padrão **somente se tiver certeza** do destino:
 
 ```bash
-kubectl config use-context k3d-guessgame
+kubectl config use-context k3d-guessgame-lab
 ```
 
-Saída **ilustrativa**: `Switched to context "k3d-guessgame".`
+Saída **ilustrativa**: `Switched to context "k3d-guessgame-lab".`
 Essa alteração modifica o kubeconfig; não cria um cluster.
 
 ### 5.2. `cluster-info` e `get nodes`
@@ -418,9 +419,9 @@ Saída **ilustrativa**, com endereço omitido:
 ```text
 Kubernetes control plane is running at https://ENDERECO_DO_CLUSTER
 
-NAME                    STATUS   ROLES                  VERSION
-k3d-guessgame-server-0  Ready    control-plane,master   v1.31.5+k3s1
-k3d-guessgame-agent-0   Ready    <none>                 v1.31.5+k3s1
+NAME                         STATUS   ROLES                  VERSION
+k3d-guessgame-lab-server-0   Ready    control-plane,master   v1.31.5+k3s1
+k3d-guessgame-lab-agent-0    Ready    <none>                 v1.31.5+k3s1
 ```
 
 `Ready` indica a condição informada pelo nó; não garante que todas as
@@ -524,7 +525,7 @@ Trecho **ilustrativo** de `-o wide`:
 
 ```text
 NAME                                 READY   STATUS    IP          NODE
-guessgame-backend-7b6df5c9b9-abcde   1/1     Running   10.42.1.8   k3d-guessgame-agent-0
+guessgame-backend-7b6df5c9b9-abcde   1/1     Running   10.42.1.8   k3d-guessgame-lab-agent-0
 ```
 
 `-o yaml` e `-o json` mostram a representação retornada pela API; `-w`
@@ -774,7 +775,7 @@ Saída **ilustrativa** de `kubectl top nodes`:
 
 ```text
 NAME                    CPU(cores)   CPU%   MEMORY(bytes)   MEMORY%
-k3d-guessgame-agent-0   120m         3%     450Mi           8%
+k3d-guessgame-lab-agent-0   120m         3%     450Mi           8%
 ```
 
 `top` depende da API de métricas, normalmente fornecida pelo Metrics Server.

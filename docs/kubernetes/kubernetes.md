@@ -70,8 +70,8 @@ Kubernetes.
 
 | Termo | Significado | Exemplo no Guess Game |
 |---|---|---|
-| Cluster | Conjunto de nós gerenciado como uma unidade Kubernetes | Cluster k3d `guessgame` |
-| Nó ou *node* | Máquina física, virtual ou, no k3d, container que participa do cluster | `k3d-guessgame-agent-0` |
+| Cluster | Conjunto de nós gerenciado como uma unidade Kubernetes | Cluster k3d `guessgame-lab` |
+| Nó ou *node* | Máquina física, virtual ou, no k3d, container que participa do cluster | `k3d-guessgame-lab-agent-0` |
 | Namespace | Escopo lógico para nomes e recursos; não substitui isolamento completo de segurança | `guessgame` |
 | Objeto | Registro na API que descreve estado desejado ou observado | Deployment, Service e HPA |
 | Pod | Menor unidade implantável; contém um ou mais containers que compartilham rede e podem compartilhar volumes | Pod com o container Flask |
@@ -157,7 +157,7 @@ Por exemplo, para consultar explicitamente o contexto criado conforme a seção
 4, sem mudar o contexto padrão:
 
 ```bash
-kubectl --context k3d-guessgame -n guessgame get deployments
+kubectl --context k3d-guessgame-lab -n guessgame get deployments
 ```
 
 Uma saída **ilustrativa**, após a instalação, é:
@@ -230,7 +230,7 @@ Um exemplo **didático, não incluído no chart**, seria acrescentar ao
 
 ```yaml
 nodeSelector:
-  kubernetes.io/hostname: k3d-guessgame-agent-0
+  kubernetes.io/hostname: k3d-guessgame-lab-agent-0
 ```
 
 O scheduler só poderia escolher um nó com essa label e esse valor. Confirme
@@ -435,10 +435,10 @@ O servidor também pode receber Pods se não houver uma restrição que o impeç
 No comando de instalação usado neste guia:
 
 ```bash
-k3d cluster create guessgame --servers 1 --agents 1
+k3d cluster create guessgame-lab --servers 1 --agents 1
 ```
 
-- `guessgame` é o nome escolhido para o cluster.
+- `guessgame-lab` é o nome padrão do cluster neste projeto.
 - `--servers 1` solicita um nó servidor k3s, com as funções de controle.
 - `--agents 1` acrescenta um nó agente que pode receber Pods.
 
@@ -841,7 +841,7 @@ No terminal Linux da OVA:
 git clone https://github.com/igbarretoIB/Kubernetes_guess_game.git
 cd Kubernetes_guess_game
 k3d cluster list
-k3d cluster create guessgame --servers 1 --agents 1
+k3d cluster create guessgame-lab --servers 1 --agents 1
 kubectl config current-context
 kubectl get nodes -o wide
 kubectl get storageclass
@@ -849,7 +849,7 @@ kubectl get storageclass
 
 No PowerShell, os comandos são idênticos. Se o clone criar outro nome de
 diretório, entre nele. `cluster create` muda o contexto Kubernetes padrão;
-verifique que o contexto é `k3d-guessgame` antes de instalar. Se o nome já
+verifique que o contexto é `k3d-guessgame-lab` antes de instalar. Se o nome já
 existir, **não apague nem recrie** o cluster automaticamente: confirme que
 ele é seu e selecione o contexto correto ou escolha outro nome.
 
@@ -857,8 +857,8 @@ Saída **ilustrativa**, após os nós ficarem prontos:
 
 ```text
 NAME                    STATUS   ROLES                  AGE   VERSION
-k3d-guessgame-server-0   Ready    control-plane,master   1m    v1.31.5+k3s1
-k3d-guessgame-agent-0    Ready    <none>                 1m    v1.31.5+k3s1
+k3d-guessgame-lab-server-0   Ready    control-plane,master   1m    v1.31.5+k3s1
+k3d-guessgame-lab-agent-0    Ready    <none>                 1m    v1.31.5+k3s1
 ```
 
 O k3s inclui Metrics Server e provisionador local-path normalmente habilitados.
@@ -1062,14 +1062,14 @@ acesso ao servidor falhe, confira o endereço e a porta:
 
 ```powershell
 kubectl config view --minify
-docker port k3d-guessgame-serverlb
+docker port k3d-guessgame-lab-serverlb
 ```
 
 Se a porta publicada responder em `127.0.0.1`, use-a no contexto específico
 do cluster, substituindo `PORTA` pelo número observado:
 
 ```powershell
-kubectl config set-cluster k3d-guessgame --server=https://127.0.0.1:PORTA
+kubectl config set-cluster k3d-guessgame-lab --server=https://127.0.0.1:PORTA
 kubectl get nodes
 ```
 
