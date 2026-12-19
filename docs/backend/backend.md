@@ -20,16 +20,9 @@ Suas principais responsabilidades são:
 
 ## 2. Arquitetura do backend
 
-Na alternativa Docker Compose da Unidade I, a arquitetura possui quatro serviços:
-
-1. **Database:** disponibiliza o banco de dados PostgreSQL.
-2. **Backend:** executa a aplicação Python com Flask.
-3. **Frontend:** disponibiliza a interface React por meio do NGINX.
-4. **Docs:** disponibiliza a documentação gerada pelo MkDocs por meio do NGINX.
-
-Na Unidade II, o chart Kubernetes instala frontend, backend e banco como
-Deployments e Services; a documentação permanece independente, em Docker
-Compose. Veja a [arquitetura Kubernetes](../inicio/arquitetura.md#arquitetura-kubernetes-do-guess-game).
+O chart Kubernetes instala frontend, backend e banco como Deployments e
+Services; a documentação MkDocs é servida separadamente. Veja a
+[arquitetura Kubernetes](../inicio/arquitetura.md#arquitetura-kubernetes-do-guess-game).
 
 O backend funciona como intermediário entre a interface do usuário e a camada de persistência.
 
@@ -783,7 +776,6 @@ Os componentes do backend são explicados em documentos específicos para facili
 | [flask.md](../api/flask.md) | Inicialização, configuração e funcionamento do Flask. |
 | [api.md](../api/api.md) | Arquitetura e funcionamento da API. |
 | [endpoints.md](../api/endpoints.md) | Rotas, métodos HTTP, parâmetros e respostas. |
-| [dockerfiles.md](../docker/dockerfiles.md) | Construção das imagens Docker. |
 | [frontend-nginx.md](../nginx/frontend-nginx.md) | Encaminhamento das chamadas do frontend para o backend. |
 | [backend.md](../testes/backend.md) | Testes automatizados do backend. |
 

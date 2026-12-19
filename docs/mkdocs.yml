@@ -9,6 +9,8 @@ edit_uri: edit/main/docs/
 
 docs_dir: docs
 site_dir: site
+exclude_docs: |
+  docker/**
 
 theme:
   name: material
@@ -93,11 +95,6 @@ nav:
       - Frontend - Jest: testes/jest.md
       - Testes E2E - Cypress: testes/cypress.md
       - pytest: testes/pytest.md
-
-  - Docker:
-      - Dockerfiles: docker/dockerfiles.md
-      - Docker Compose: docker/docker-compose.md
-      - Comandos: docker/comandos-docker.md
 
   - Kubernetes:
       - Guia passo a passo: kubernetes/kubernetes.md

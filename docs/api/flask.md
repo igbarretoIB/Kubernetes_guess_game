@@ -1164,7 +1164,9 @@ O Nginx atua como proxy reverso, encaminhando as chamadas para as rotas Flask.
 
 Essa organização permite que o navegador acesse a aplicação por um único endereço, sem precisar conhecer diretamente o endereço interno do backend.
 
-Para compreender os detalhes do encaminhamento das requisições, consulte [Nginx — Frontend](../nginx/frontend-nginx.md) e [Docker Compose](../docker/docker-compose.md).
+Para compreender o encaminhamento das requisições, consulte
+[Nginx — Frontend](../nginx/frontend-nginx.md) e a
+[arquitetura Kubernetes](../inicio/arquitetura.md#arquitetura-kubernetes-do-guess-game).
 
 ---
 

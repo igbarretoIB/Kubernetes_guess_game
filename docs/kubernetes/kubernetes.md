@@ -1,8 +1,8 @@
 # Guess Game no Kubernetes: guia passo a passo
 
-Este guia apresenta a migração da Unidade I para Kubernetes usando **k3d** e
-**Helm**. A instalação de avaliação baixa imagens prontas do Docker Hub do
-aluno, sem build. O Compose continua disponível para a Unidade I.
+Este guia apresenta a aplicação Guess Game em Kubernetes usando **k3d** e
+**Helm**. A instalação baixa imagens prontas do Docker Hub do aluno, sem
+reconstruí-las.
 
 Para uma explicação detalhada dos arquivos YAML e de cada recurso utilizado,
 consulte também [Manifestos Kubernetes](manifestos.md).
@@ -34,10 +34,9 @@ em execução dessa imagem. O Kubernetes utiliza um runtime para executar os
 containers, mas não dispensa as imagens. No Guess Game, existem imagens para
 frontend, backend e PostgreSQL.
 
-Na Unidade I, o `docker-compose.yml` declarava serviços para o Docker Compose.
-Na Unidade II, o chart Helm gera objetos Kubernetes, como Deployments,
-Services e HPA. O Kubernetes acompanha esses objetos e tenta manter a
-aplicação no estado solicitado.
+O chart Helm gera objetos Kubernetes, como Deployments, Services e HPA.
+O Kubernetes acompanha esses objetos e tenta manter a aplicação no estado
+solicitado.
 
 ### Estado desejado e reconciliação
 

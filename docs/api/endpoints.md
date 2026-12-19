@@ -1535,7 +1535,6 @@ Documentação interna:
 - [Frontend](../frontend/frontend.md)
 - [React](../frontend/react.md)
 - [NGINX](../nginx/frontend-nginx.md)
-- [Docker Compose](../docker/docker-compose.md)
 
 Documentação oficial:
 

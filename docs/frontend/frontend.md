@@ -20,10 +20,8 @@ A arquitetura é organizada em componentes, permitindo separar as páginas e sua
 
 O frontend também utiliza Nginx para disponibilizar os arquivos estáticos da aplicação e encaminhar as requisições destinadas à API Flask.
 
-Na Unidade II, a mesma imagem de frontend recebe a configuração NGINX do
-ConfigMap do chart Kubernetes. As seções específicas de Docker Compose e
-`frontend/default.conf` abaixo descrevem a Unidade I; no cluster, o proxy
-encaminha ao Service `backend:5000` e o acesso utiliza port-forward.
+No cluster Kubernetes, o NGINX recebe sua configuração do ConfigMap do chart,
+encaminha ao Service `backend:5000` e o frontend é acessado por port-forward.
 
 ---
 
@@ -2058,7 +2056,6 @@ Para compreender melhor os elementos que compõem o frontend, consulte:
 - [CSS](css.md)
 - [Endpoints da API](../api/endpoints.md)
 - [Nginx do Frontend](../nginx/frontend-nginx.md)
-- [Docker Compose](../docker/docker-compose.md)
 - [Testes com Jest](../testes/jest.md)
 - [Testes E2E com Cypress](../testes/cypress.md)
 

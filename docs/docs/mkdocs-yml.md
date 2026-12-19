@@ -23,7 +23,11 @@ O MkDocs utiliza esse arquivo para identificar:
 
 Em vez de configurar cada funcionalidade individualmente durante a execução, o MkDocs consulta o `mkdocs.yml` e utiliza as definições encontradas para gerar o site.
 
-No projeto Guess Game, esse arquivo integra a documentação técnica do backend, frontend, API, testes, Docker, NGINX e demais componentes da aplicação. Ele também configura a navegação por abas, os atalhos para o repositório GitHub, as abas internas de conteúdo, as listas de tarefas e as datas de revisão calculadas a partir do histórico Git.
+No projeto Guess Game, esse arquivo integra a documentação técnica do backend,
+frontend, API, testes, Kubernetes, NGINX e demais componentes da aplicação.
+Ele também configura a navegação por abas, os atalhos para o repositório
+GitHub, as listas de tarefas e as datas de revisão calculadas a partir do
+histórico Git.
 
 ## 2. O que é YAML?
 
@@ -268,7 +272,6 @@ projeto/
 │   ├── assets/
 │   ├── api/
 │   ├── backend/
-│   ├── docker/
 │   ├── frontend/
 │   ├── github/
 │   ├── inicio/
@@ -421,7 +424,10 @@ theme:
 
 Organiza as seções de primeiro nível declaradas em `nav` como abas na região superior da documentação.
 
-No Guess Game, as abas representam áreas como Início, Guia do usuário, Backend, Frontend, Testes, Docker, API, NGINX, documentação, GitHub e Referência técnica. Ao selecionar uma aba, o usuário navega pelo grupo correspondente.
+No Guess Game, as abas representam áreas como Início, Guia do usuário,
+Backend, Frontend, Testes, Kubernetes, API, NGINX, documentação, GitHub e
+Referência técnica. Ao selecionar uma aba, o usuário navega pelo grupo
+correspondente.
 
 Essa funcionalidade melhora o acesso às grandes áreas do projeto. Ela não substitui a hierarquia de páginas definida em `nav`; apenas altera a forma como as seções principais são apresentadas.
 
@@ -437,7 +443,9 @@ Adiciona uma indicação visual de progresso durante a navegação instantânea.
 
 ### 8.4. `navigation.sections`
 
-Organiza a navegação lateral em seções. É útil porque a documentação está dividida em áreas como Backend, Frontend, Testes, Docker, API, NGINX, Documentação, GitHub e Referência técnica.
+Organiza a navegação lateral em seções. É útil porque a documentação está
+dividida em áreas como Backend, Frontend, Testes, Kubernetes, API, NGINX,
+Documentação, GitHub e Referência técnica.
 
 ### 8.5. `navigation.expand`
 
@@ -824,6 +832,10 @@ A propriedade `nav` define a estrutura, os rótulos e a ordem das páginas no me
 
 No Guess Game, a navegação está organizada em áreas temáticas:
 
+O arquivo também declara `exclude_docs: docker/**`. Os arquivos antigos da
+Unidade I permanecem no repositório, mas não são incluídos no site publicado;
+a navegação e os guias ativos apresentam a implantação Kubernetes.
+
 ```yaml
 nav:
   - Início:
@@ -857,10 +869,14 @@ nav:
       - Testes E2E - Cypress: testes/cypress.md
       - Pytest: testes/pytest.md
 
-  - Docker:
-      - Dockerfiles: docker/dockerfiles.md
-      - Docker Compose: docker/docker-compose.md
-      - Comandos: docker/comandos-docker.md
+  - Kubernetes:
+      - Guia Kubernetes: kubernetes/kubernetes.md
+      - Manifestos: kubernetes/manifestos.md
+      - Guia do kubectl: kubernetes/kubectl.md
+      - Guia do k3d: kubernetes/k3d.md
+      - Guia do Helm Charts: kubernetes/helm.md
+      - Guia do HPA: kubernetes/hpa.md
+      - Construção e testes: kubernetes/construcao-testes.md
 
   - API:
       - Visão geral: api/api.md
@@ -994,7 +1010,9 @@ Isso permite personalizar elementos sem escrever toda a estrutura HTML manualmen
 
 ### 11.3. `pymdownx.tabbed`
 
-Permite agrupar conteúdos em abas dentro de uma mesma página. No Guess Game, pode ser utilizado para apresentar alternativas sem duplicar páginas, por exemplo comandos para Windows e Linux ou instruções para execução local e via Docker.
+Permite agrupar conteúdos em abas dentro de uma mesma página. No Guess Game,
+pode ser utilizado para apresentar alternativas sem duplicar páginas, por
+exemplo comandos para Windows PowerShell e Linux/WSL.
 
 A configuração atual é:
 
@@ -1011,13 +1029,13 @@ Exemplo em Markdown:
 === "Windows PowerShell"
 
     ```powershell
-    docker compose up -d
+    kubectl -n guessgame get pods
     ```
 
 === "Linux / macOS"
 
     ```bash
-    docker compose up -d
+    kubectl -n guessgame get pods
     ```
 ````
 

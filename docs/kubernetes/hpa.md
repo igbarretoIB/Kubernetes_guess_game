@@ -3,7 +3,7 @@
 Este guia explica o **HorizontalPodAutoscaler (HPA)**, sua configuração,
 os componentes necessários e o teste de aumento e redução de réplicas no
 Guess Game. Para construir o ambiente antes de testar, siga o
-[guia do usuário](../guia_do_usuario.md#24-construcao-do-ambiente-kubernetes-unidade-ii).
+[guia do usuário](../guia_do_usuario.md#24-construcao-do-ambiente-kubernetes).
 As saídas identificadas como ilustrativas podem variar.
 
 ## 1. O que é e para que serve

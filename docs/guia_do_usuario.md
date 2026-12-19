@@ -1,9 +1,9 @@
 # Guia do Usuário — Guess Game
 
 !!! note "Versão Kubernetes"
-    Para instalar e acessar a versão da Unidade II no k3d, consulte o
-    [guia completo de Kubernetes](kubernetes/kubernetes.md). As regras do
-    jogo descritas nesta página também se aplicam a essa versão.
+    Este guia documenta a instalação e o uso do Guess Game em Kubernetes
+    com k3d. Consulte o [guia completo de Kubernetes](kubernetes/kubernetes.md)
+    para conhecer os componentes e os recursos utilizados.
 
 ## 1. Apresentação
 
@@ -17,13 +17,13 @@ A aplicação utiliza uma arquitetura composta por:
 
 - **Frontend:** interface web desenvolvida com React e TypeScript.
 - **Backend:** API desenvolvida com Python e Flask.
-- **Banco de dados:** PostgreSQL para persistência das partidas no Compose e no Kubernetes.
+- **Banco de dados:** PostgreSQL para persistência das partidas.
 - **NGINX:** servidor web responsável por disponibilizar o frontend e encaminhar as chamadas da API para o backend.
-- **Docker Compose:** execução alternativa da Unidade I e do container de documentação.
-- **Kubernetes/k3d e Helm:** orquestração e instalação da aplicação da Unidade II.
+- **Kubernetes/k3d e Helm:** orquestração e instalação da aplicação.
 - **MkDocs:** ferramenta utilizada para gerar a documentação técnica do projeto.
 
-Este guia apresenta os procedimentos necessários para preparar o ambiente, executar o sistema, acessar suas funcionalidades, criar uma partida e jogar.
+Este guia apresenta os procedimentos para preparar o ambiente Kubernetes,
+executar o sistema, acessar suas funcionalidades, criar uma partida e jogar.
 
 ---
 
@@ -59,26 +59,28 @@ As principais tecnologias e responsabilidades da versão desenvolvida são:
 | Flask | Construção da API |
 | React | Construção da interface web |
 | TypeScript | Tipagem estática no frontend |
-| PostgreSQL | Persistência de dados no Compose e no Kubernetes |
+| PostgreSQL | Persistência de dados |
 | NGINX | Disponibilização do frontend e proxy reverso da API |
-| Docker | Empacotamento dos serviços em containers |
-| Docker Compose | Execução da Unidade I e da documentação |
-| Kubernetes / k3d | Orquestração da aplicação da Unidade II |
+| Docker | Runtime dos nós do k3d e build da documentação |
+| Kubernetes / k3d | Orquestração da aplicação |
 | Helm / HPA | Instalação dos recursos e autoscaling do backend |
 | MkDocs | Geração do site de documentação |
 
 A aplicação também possui estrutura de testes automatizados e documentação técnica.
 
-### 2.3. Arquitetura de execução
+### 2.3. Arquitetura Kubernetes
 
-Na configuração Docker Compose, os serviços principais da aplicação são:
+O chart Helm instala os componentes da aplicação no namespace `guessgame`:
 
-1. **database:** disponibiliza o PostgreSQL.
-2. **backend:** executa a API Flask e acessa o banco de dados.
-3. **frontend:** executa o NGINX, disponibiliza os arquivos da aplicação React e encaminha as requisições da API ao backend.
-4. **docs:** constrói a documentação com MkDocs e disponibiliza os arquivos gerados por meio de outro servidor NGINX.
+1. **frontend:** Service e Deployment que disponibilizam a interface React
+   pelo NGINX.
+2. **backend:** Service e Deployment que executam a API Flask; o HPA ajusta
+   sua quantidade de Pods conforme a utilização de CPU.
+3. **database:** Service e Deployment que executam PostgreSQL e montam o PVC
+   para persistir as partidas.
 
-O fluxo simplificado de comunicação da aplicação é:
+O fluxo do jogo passa pelo Service frontend, pelo proxy NGINX e pelos Services
+internos da API e do banco:
 
 ```mermaid
 flowchart TD
@@ -89,7 +91,10 @@ flowchart TD
     E --> F["PostgreSQL"]
 ```
 
-O navegador acessa o frontend por meio do NGINX. Quando a interface precisa criar uma partida ou realizar uma tentativa, a requisição é encaminhada pelo NGINX para a API Flask. O backend processa a operação e utiliza o banco de dados para persistir e recuperar as informações.
+O navegador acessa o frontend pelo port-forward documentado neste guia.
+Quando a interface cria uma partida ou realiza uma tentativa, o NGINX
+encaminha a requisição para a API Flask. O backend usa o PostgreSQL para
+persistir e recuperar as informações.
 
 A documentação possui um fluxo de execução separado:
 
@@ -101,18 +106,19 @@ flowchart TD
     D --> E["Navegador"]
 ```
 
-O serviço `docs` não participa da lógica do jogo. Sua função é gerar e disponibilizar a documentação técnica.
+O container de documentação não participa da lógica do jogo. Ele gera e
+disponibiliza o site técnico em `http://localhost:8081`.
 
 ---
 
-### 2.4. Construção do ambiente Kubernetes — Unidade II
+### 2.4. Construção do ambiente Kubernetes
 
 Este roteiro da Unidade II usa **k3d** na própria máquina ou, opcionalmente,
 na OVA do curso. Linux/WSL não é obrigatório: também há comandos para Windows
 PowerShell. O roteiro cria um cluster de laboratório e não requer Ingress
-nem reconstrução das imagens. A seção Docker Compose abaixo é da Unidade I.
+nem reconstrução das imagens.
 
-| Requisito da Unidade II | Solução |
+| Requisito | Solução |
 |---|---|
 | Kubernetes com k3d | Cluster k3d/k3s local ou na máquina do curso |
 | Acesso ao frontend | Port-forward para o Service `frontend`, sem Ingress |
@@ -1730,10 +1736,9 @@ e [DNS e complementos](kubernetes/kubernetes.md#dns-e-complementos-do-cluster).
 
 #### 5. Acessar o frontend e jogar
 
-Confira se a porta local `8080` está livre. O frontend do Docker Compose
-também usa essa porta por padrão; não execute os dois acessos na mesma porta.
-Se preferir, use `8082:80` no comando abaixo e substitua `8080` por `8082`
-nos endereços e comandos dos testes seguintes.
+Confira se a porta local `8080` está livre. Se preferir outra porta, use,
+por exemplo, `8082:80` no comando abaixo e substitua `8080` por `8082` nos
+endereços e comandos dos testes seguintes.
 
 Em um terminal, no Linux/WSL ou PowerShell, mantenha aberto:
 
@@ -2110,344 +2115,7 @@ imagens. O cluster e o PVC foram mantidos durante a validação.
 
 ---
 
-## 3. Executando a aplicação com Docker
-
-Esta seção apresenta a execução alternativa da Unidade I com Docker Compose.
-Para a entrega Kubernetes da Unidade II, siga a seção 2.4 acima.
-
-Com essa abordagem, não é necessário instalar manualmente Python, Flask, Node.js, React ou PostgreSQL na máquina do usuário. As dependências necessárias para executar os serviços ficam organizadas nos respectivos containers.
-
-### 3.1. Requisitos
-
-Antes de iniciar, verifique se os seguintes programas estão instalados:
-
-- Docker Desktop, no Windows ou macOS; ou Docker Engine em distribuições Linux.
-- Docker Compose, disponibilizado pelo Docker Desktop ou pelo plugin Docker Compose.
-- Navegador web atualizado.
-- Git, caso seja necessário clonar o repositório.
-
-No Windows, recomenda-se utilizar o Docker Desktop com suporte ao WSL 2.
-
-### 3.2. Verificando a instalação
-
-Abra um terminal e execute:
-
-```bash
-docker --version
-```
-
-Saída observada na máquina de laboratório:
-
-```text
-Docker version 29.1.4-rd, build 3c6914c
-```
-
-O comando informa a versão do cliente Docker, não comprova sozinho que o
-daemon esteja respondendo.
-
-Em seguida, verifique o Docker Compose:
-
-```bash
-docker compose version
-```
-
-Saída observada:
-
-```text
-Docker Compose version v5.0.1
-```
-
-O valor é a versão do plugin Compose disponível no terminal; versões
-anteriores ou posteriores podem apresentar outro formato.
-
-Para confirmar se o Docker está funcionando:
-
-```bash
-docker info
-```
-
-`docker info` imprime várias seções, como `Server Version`, `Storage
-Driver`, quantidade de `Containers` e `Images`, sistema operacional e
-recursos do daemon. É uma saída longa e variável; procure informações de
-**Server**. Se ocorrer erro de conexão, o cliente está instalado, mas o
-daemon ainda não está acessível. Não publique a saída completa sem verificar
-se contém detalhes internos do host.
-
-### 3.3. Obtendo o projeto
-
-Caso ainda não tenha o código-fonte, clone o repositório que contém a versão desenvolvida do Guess Game.
-
-```bash
-git clone https://github.com/igbarretoIB/Kubernetes_guess_game.git
-```
-
-Entre no diretório do projeto:
-
-```bash
-cd Kubernetes_guess_game
-```
-
-Se o projeto já estiver disponível na máquina, basta abrir um terminal na pasta que contém o arquivo `docker-compose.yml`.
-
-### 3.4. Conferindo a estrutura dos arquivos
-
-Na raiz do projeto, devem estar disponíveis os arquivos necessários para a construção e execução dos serviços.
-
-A estrutura simplificada dos arquivos relevantes é:
-
-```text
-Kubernetes_guess_game/
-│
-├── backend/
-│   └── Dockerfile
-│
-├── frontend/
-│   ├── Dockerfile
-│   └── ...
-│
-├── guess/
-├── repository/
-├── tests/
-│
-├── k8s/
-│   └── guessgame/       # Chart Helm da Unidade II
-│
-├── docs/
-│   ├── Dockerfile
-│   ├── docs-nginx.conf
-│   ├── docs-requirements.txt
-│   ├── mkdocs.yml
-│   ├── guia_do_usuario.md
-│   ├── assets/
-│   │   ├── home.png
-│   │   ├── maker.png
-│   │   └── breaker.png
-│   └── ...
-│
-├── docker-compose.yml
-└── requirements.txt
-```
-
-Observe alguns detalhes importantes:
-
-- `docker-compose.yml` está na raiz do projeto.
-- O Dockerfile do backend está em `backend/Dockerfile`.
-- O Dockerfile do frontend está dentro de `frontend/`.
-- O Dockerfile da documentação está em `docs/Dockerfile`.
-- O chart Kubernetes da Unidade II está em `k8s/guessgame/`.
-- A configuração do MkDocs está em `docs/mkdocs.yml`.
-- Os arquivos de configuração e dependências específicos da documentação também ficam em `docs/`.
-
-Os caminhos acima são relativos à raiz do projeto.
-
-### 3.5. Construindo e iniciando os containers
-
-No terminal, dentro da pasta raiz do projeto, execute:
-
-```bash
-docker compose up --build -d
-```
-
-Esse comando realiza três operações:
-
-- `up`: cria e inicia os serviços definidos no Docker Compose.
-- `--build`: constrói ou atualiza as imagens antes de iniciar os containers.
-- `-d`: executa os containers em segundo plano, liberando o terminal.
-
-Na primeira execução, o Docker poderá precisar baixar imagens-base e instalar dependências. O tempo necessário depende da conexão com a internet e do desempenho do computador.
-
-O comando imprime linhas de build/pull e mensagens de criação ou
-recriação dos serviços; ao terminar em sucesso, retorna ao prompt por causa
-de `-d`. O texto depende do cache e da versão do Compose. A confirmação
-operacional é `docker compose ps`: quatro serviços `Up` e, após os
-healthchecks, `healthy`. Erro de build ou serviço `Exited`/`unhealthy` não
-é aprovação; consulte os logs daquele serviço.
-
-O comando solicita a inicialização dos serviços definidos no arquivo `docker-compose.yml`, incluindo:
-
-- `database`;
-- `backend`;
-- `frontend`;
-- `docs`.
-
-Caso queira executar somente os serviços necessários para jogar, sem construir ou iniciar a documentação, utilize:
-
-```bash
-docker compose up --build -d database backend frontend
-```
-
-Essa alternativa inicia o banco de dados, o backend e o frontend, respeitando as dependências configuradas no Compose.
-Ela não inicia o serviço `docs`. O Compose imprime as operações de build
-e criação dos três serviços; valide os estados pelo comando `ps` abaixo.
-
-### 3.6. Verificando os containers
-
-Depois de iniciar os serviços, execute:
-
-```bash
-docker compose ps
-```
-
-O comando apresenta os containers e seus estados.
-
-No laboratório, sem iniciar os serviços do jogo pelo Compose, a consulta
-retornou somente o serviço de documentação:
-
-```text
-> docker compose ps
-NAME             IMAGE                  SERVICE   STATUS                  PORTS
-guessgame-docs   guessgame-docs:1.0.0   docs      Up 48 minutes (healthy) 0.0.0.0:8081->80/tcp, [::]:8081->80/tcp
-```
-
-O trecho omite as colunas de comando e criação. `healthy` é o resultado do
-healthcheck; `8081->80` mapeia a porta 8081 do host para a porta 80 do
-container. A ausência dos outros serviços significa apenas que não estavam
-ativos **nesse projeto Compose** na consulta, não que os Pods Kubernetes
-estivessem parados. `docker compose up --build` e `down` não foram repetidos
-nessa consulta, pois alterariam os containers existentes.
-
-`docker compose ps` sem filtros mostra os serviços Compose ativos e suas
-portas; `docker compose ps -a` também lista os parados e falhos, com seus
-estados. Se os quatro serviços foram iniciados, procure database, backend,
-frontend e docs. Na consulta do laboratório havia somente `guessgame-docs`,
-`healthy`; esse resultado descreve a execução observada e não é a saída
-esperada após subir os quatro serviços.
-
-Os serviços esperados são:
-
-| Serviço | Função |
-|---|---|
-| `database` | Banco de dados PostgreSQL |
-| `backend` | API Flask |
-| `frontend` | Interface React servida pelo NGINX |
-| `docs` | Documentação MkDocs servida pelo NGINX |
-
-Aguarde até que os serviços estejam inicializados. Os quatro serviços (`database`, `backend`, `frontend` e `docs`) possuem verificações de saúde (`healthcheck`) configuradas no Compose.
-
-Para visualizar também os containers que foram encerrados ou que apresentaram falhas, utilize:
-
-```bash
-docker compose ps -a
-```
-
-Quando todos estão saudáveis, `ps -a` lista os mesmos containers que `ps`;
-se houve encerramento, `STATUS` mostra `Exited (...)`. Uma saída vazia ou
-sem o serviço esperado exige conferir o diretório Compose e o resultado de
-`up`.
-
-### 3.7. Consultando os logs
-
-Se algum serviço apresentar problemas, consulte os logs:
-
-```bash
-docker compose logs
-```
-
-Para acompanhar os logs continuamente:
-
-```bash
-docker compose logs -f
-```
-
-Para consultar somente o backend:
-
-```bash
-docker compose logs -f backend
-```
-
-Para consultar o frontend:
-
-```bash
-docker compose logs -f frontend
-```
-
-Para consultar o banco de dados:
-
-```bash
-docker compose logs -f database
-```
-
-Para consultar a documentação:
-
-```bash
-docker compose logs -f docs
-```
-
-Pressione `Ctrl + C` para interromper a visualização dos logs. Isso não encerra os containers.
-
-`docker compose logs` imprime as linhas existentes dos serviços; com `-f`,
-fica acompanhando novas linhas até `Ctrl+C`. `logs -f backend`, `frontend`,
-`database` e `docs` restringem a fonte ao serviço indicado; horários,
-prefixos e conteúdos variam. A ausência de linhas pode significar apenas
-que o serviço ainda não escreveu logs. Verifique se os logs contêm dados
-sensíveis antes de compartilhá-los.
-
-### 3.8. Acessando a aplicação
-
-Após a inicialização dos serviços, abra o navegador e acesse:
-
-**Aplicação Guess Game:**
-
-http://localhost:8080
-
-O NGINX do frontend recebe a conexão pela porta `8080` da máquina e disponibiliza a interface web.
-
-A comunicação com a API Flask é encaminhada internamente pelo NGINX para o serviço `backend`, na porta `5000` do ambiente Docker.
-
-Não é necessário acessar diretamente o endereço interno `backend:5000` pelo navegador. Esse nome é utilizado na comunicação entre containers conectados à rede Docker.
-
-No navegador, resultado esperado: a página Home do Guess Game aparece sem
-erro de conexão. Um HTTP 200 confirma resposta do servidor web, mas o teste
-de jogo em 6.3 confirma também a comunicação com a API. Se o site não abrir,
-confira `docker compose ps`, o mapeamento `8080->80` e os logs frontend/backend.
-
-### 3.9. Acessando a documentação
-
-A documentação técnica também é disponibilizada por um serviço próprio.
-
-Depois de iniciar o serviço `docs`, abra:
-
-**Documentação Guess Game:**
-
-http://localhost:8081
-
-Nesse serviço, o MkDocs gera os arquivos estáticos do site e o NGINX os disponibiliza ao navegador.
-
-Se o endereço não abrir, verifique se o container está em execução:
-
-```bash
-docker compose ps docs
-```
-
-Consulte os logs do serviço:
-
-```bash
-docker compose logs -f docs
-```
-
-Lembre-se de que a documentação é um serviço independente do frontend do jogo. Assim, a aplicação pode estar disponível em `localhost:8080` mesmo que o serviço de documentação apresente algum problema.
-
-### 3.10. Encerrando a aplicação
-
-Para interromper os serviços, execute na pasta do projeto:
-
-```bash
-docker compose down
-```
-
-Esse comando encerra e remove os containers e a rede criada pelo Compose.
-
-Os dados persistidos em volumes nomeados, como o volume do PostgreSQL, são preservados.
-O Compose imprime mensagens `Container ... Stopped`/`Removed` e
-`Network ... Removed`; os nomes dependem do projeto e de seus recursos.
-`docker compose ps -a` após a operação não deve listar containers ativos
-desse projeto. O volume permanece porque não foi usada a opção `-v`.
-
-**Atenção:** não utilize `docker compose down -v` se desejar manter os dados armazenados no volume do banco de dados. A opção `-v` também remove os volumes associados.
-
----
-
-## 4. Conhecendo a interface do Guess Game
+## 3. Conhecendo a interface do Guess Game
 
 Ao acessar a aplicação pelo navegador, o usuário encontra a interface web do Guess Game.
 
@@ -2457,7 +2125,7 @@ A navegação é organizada em três páginas principais:
 - **Maker:** página responsável pela criação de uma partida.
 - **Breaker:** página utilizada para realizar tentativas e descobrir a senha de uma partida existente.
 
-### 4.1. Página Home
+### 3.1. Página Home
 
 A página Home é a entrada da aplicação.
 
@@ -2473,7 +2141,7 @@ A partir da página inicial, o usuário pode escolher a funcionalidade desejada:
 2. Acessar a página Breaker para participar de uma partida existente.
 3. Utilizar a navegação disponibilizada pela aplicação para alternar entre as páginas.
 
-### 4.2. Página Maker — Criação de partidas
+### 3.2. Página Maker — Criação de partidas
 
 A página Maker é utilizada para criar uma nova partida.
 
@@ -2494,7 +2162,7 @@ O procedimento é:
 
 **Importante:** guarde o identificador da partida. Ele será necessário para que outro jogador consiga acessar o jogo na página Breaker.
 
-### 4.3. Página Breaker — Adivinhação da senha
+### 3.3. Página Breaker — Adivinhação da senha
 
 A página Breaker é utilizada para participar de uma partida que já foi criada.
 
@@ -2517,11 +2185,11 @@ A página Breaker permite:
 
 ---
 
-## 5. Como jogar
+## 4. Como jogar
 
 O Guess Game utiliza duas etapas principais: primeiro, uma partida é criada por meio da página Maker; depois, um jogador utiliza a página Breaker para tentar descobrir a senha.
 
-### 5.1. Etapa 1 — Criando uma partida
+### 4.1. Etapa 1 — Criando uma partida
 
 Abra o navegador e acesse:
 
@@ -2550,7 +2218,7 @@ game_id: A1B2C3D4
 
 O identificador acima é apenas um exemplo. O valor real é gerado pela aplicação.
 
-### 5.2. Etapa 2 — Acessando uma partida
+### 4.2. Etapa 2 — Acessando uma partida
 
 Com o `game_id` em mãos, acesse a página Breaker.
 
@@ -2558,7 +2226,7 @@ Informe o identificador da partida criada anteriormente.
 
 A aplicação utilizará esse identificador para encaminhar as tentativas ao jogo correspondente.
 
-### 5.3. Etapa 3 — Realizando uma tentativa
+### 4.3. Etapa 3 — Realizando uma tentativa
 
 Digite uma palavra ou sequência de caracteres no campo de tentativa e envie a resposta.
 
@@ -2589,7 +2257,7 @@ O feedback considera:
 
 O objetivo é utilizar as informações para ajustar as próximas tentativas até descobrir a senha.
 
-### 5.4. Etapa 4 — Descobrindo a senha
+### 4.4. Etapa 4 — Descobrindo a senha
 
 Continue enviando tentativas e analisando as dicas apresentadas pela aplicação.
 
@@ -2605,7 +2273,7 @@ Essa resposta indica que o palpite corresponde à senha secreta.
 
 **Dica:** observe não apenas quais caracteres estão corretos, mas também se eles aparecem nas posições esperadas. Isso ajuda a reduzir as possibilidades nas próximas tentativas.
 
-### 5.5. Resumo do fluxo de uma partida
+### 4.5. Resumo do fluxo de uma partida
 
 ```mermaid
 flowchart TD
@@ -2628,745 +2296,19 @@ flowchart TD
 
 ---
 
-## 6. Testes da versão Docker Compose — Unidade I
-
-Esta seção reúne testes da versão Docker Compose. Para construir a
-entrega Kubernetes da Unidade II, siga a seção 2.4; para os testes Kubernetes,
-consulte a seção 7. Execute os
-comandos abaixo na ordem apresentada, a partir da raiz do projeto, salvo
-quando a instrução indicar outro diretório.
-
-Os testes de infraestrutura devem ser realizados com Docker Desktop/Docker Engine em execução. Os testes automatizados de backend e frontend são executados no ambiente de desenvolvimento local.
-
-> **Importante:** os resultados mostrados são exemplos esperados. IDs de partidas, IPs, nomes de containers, contagens de reinicialização e tempos variam conforme o ambiente. Registre as saídas reais dos comandos e, se necessário, capture telas para comprovar a execução. Não execute `docker compose down -v` durante os testes de persistência.
-
-### 6.1. Validar a configuração e iniciar os serviços
-
-Na raiz do projeto, valide a sintaxe e a resolução das variáveis do Compose:
-
-```powershell
-docker compose config --quiet
-```
-
-Saída observada em 18/12:
-
-```text
-(sem texto no terminal; código de saída 0)
-```
-
-`--quiet` suprime a configuração renderizada. Nenhum texto e código de saída
-zero significam validação concluída; mensagens de erro ou código diferente
-de zero indicam problema na sintaxe, interpolação ou arquivo Compose.
-
-Construa as imagens e inicie os serviços, solicitando três réplicas do backend:
-
-```powershell
-docker compose up --build -d --scale backend=3
-```
-
-Este comando constrói as imagens locais quando necessário, cria/inicia os
-serviços e solicita três containers backend. Saída típica **ilustrativa**:
-
-```text
-[+] Building ...
-[+] Running ...
-Container ... Started
-```
-
-As linhas dependem de cache, versão Compose e containers existentes. O
-comando iniciado em modo detached não prova que os healthchecks passaram;
-use `ps` abaixo para conferir.
-
-Confira os containers:
-
-```powershell
-docker compose ps
-```
-
-Devem existir:
-
-- Um serviço `database`;
-- Três containers do serviço `backend`;
-- Um container `frontend`;
-- Um container `docs`.
-
-Aguarde os healthchecks. O estado esperado dos quatro serviços é `healthy`. Para consultar também containers encerrados:
-
-```powershell
-docker compose ps -a
-```
-
-Na consulta real do laboratório, antes de iniciar os três serviços do jogo,
-`docker compose ps` mostrou somente a documentação:
-
-```text
-NAME             IMAGE                  SERVICE   STATUS                  PORTS
-guessgame-docs   guessgame-docs:1.0.0   docs      Up 23 minutes (healthy) 0.0.0.0:8081->80/tcp, [::]:8081->80/tcp
-```
-
-Esse estado não é o resultado esperado após o `up` desta etapa. Depois de
-executá-lo, devem aparecer um banco, três réplicas backend, frontend e docs.
-`ps -a` inclui parados/falhos e os respectivos estados; não os confunda com
-serviços saudáveis.
-
-### 6.2. Verificar os endereços e a saúde da aplicação
-
-Abra os endereços no navegador:
-
-| Serviço | Endereço |
-|---|---|
-| Aplicação Guess Game | `http://localhost:8080` |
-| Documentação | `http://localhost:8081` |
-| Healthcheck da API via NGINX | `http://localhost:8080/health` |
-
-No PowerShell, consulte a API pelo endereço público do NGINX:
-
-```powershell
-Invoke-RestMethod -Uri "http://localhost:8080/health"
-```
-
-A resposta esperada contém:
-
-```text
-status
-------
-ok
-```
-
-PowerShell formata o objeto JSON como tabela; `status` é o nome do campo e
-`ok` seu valor. Uma exceção HTTP ou erro de conexão significa que o endpoint
-não respondeu; confirme a porta, o container frontend e os logs backend.
-
-Confira também o estado dos serviços:
-
-```powershell
-docker compose ps
-```
-
-Se algum serviço não ficar saudável, consulte os logs correspondentes:
-
-```powershell
-docker compose logs --tail 80 database
-docker compose logs --tail 80 backend
-docker compose logs --tail 80 frontend
-docker compose logs --tail 80 docs
-```
-
-Cada `logs --tail 80 SERVICO` imprime no máximo as últimas 80 linhas do
-serviço selecionado; se não houver erro, ainda pode haver logs normais de
-inicialização. O prefixo identifica container/réplica. Use a primeira
-mensagem de erro e o contexto imediatamente anterior para diagnosticar; não
-trate uma saída vazia como garantia de saúde.
-
-### 6.3. Testar o fluxo funcional do jogo
-
-Este teste cria uma partida, guarda o identificador retornado e envia palpites pela porta pública do NGINX. Mantenha o mesmo terminal PowerShell aberto durante esta seção, pois as variáveis serão reutilizadas nos testes seguintes.
-
-```powershell
-$baseUrl = "http://localhost:8080"
-$password = "CASA"
-
-$createBody = @{
-    password = $password
-} | ConvertTo-Json
-
-$createdGame = Invoke-RestMethod `
-    -Uri "$baseUrl/create" `
-    -Method Post `
-    -ContentType "application/json" `
-    -Body $createBody
-
-$gameId = $createdGame.game_id
-
-[PSCustomObject]@{
-    GameId = $gameId
-    Length = $gameId.Length
-}
-```
-
-As atribuições e a chamada HTTP são silenciosas até o objeto final. Saída
-ilustrativa:
-
-```text
-GameId   Length
-------   ------
-Ab12Cd34      8
-```
-
-`GameId` varia em cada criação; `Length` deve ser 8. Se `$gameId` ficar vazio,
-pare e examine a resposta de `POST /create`, em vez de enviar tentativas.
-
-Envie o palpite correto:
-
-```powershell
-$correctGuessBody = @{
-    guess = $password
-} | ConvertTo-Json
-
-$correctResult = Invoke-RestMethod `
-    -Uri "$baseUrl/guess/$gameId" `
-    -Method Post `
-    -ContentType "application/json" `
-    -Body $correctGuessBody
-
-$correctResult
-```
-
-Saída JSON ilustrativa:
-
-```text
-result
-------
-Correct
-```
-
-O nome e conteúdo do campo confirmam que o palpite coincide com a senha.
-
-Envie também um palpite incorreto:
-
-```powershell
-$wrongGuessBody = @{
-    guess = "XXXX"
-} | ConvertTo-Json
-
-$wrongResult = Invoke-RestMethod `
-    -Uri "$baseUrl/guess/$gameId" `
-    -Method Post `
-    -ContentType "application/json" `
-    -Body $wrongGuessBody
-
-$wrongResult
-```
-
-A resposta deve indicar que o palpite está incorreto. O texto exato do feedback é produzido pela lógica do jogo.
-O objeto impresso contém `result` começando com `Incorrect`; o texto pode
-incluir dicas da lógica de comparação e não deve ser comparado literalmente
-com um exemplo de outra versão.
-
-Por fim, teste um palpite menor que a senha:
-
-```powershell
-$shortGuessBody = @{
-    guess = "C"
-} | ConvertTo-Json
-
-$shortResult = Invoke-RestMethod `
-    -Uri "$baseUrl/guess/$gameId" `
-    -Method Post `
-    -ContentType "application/json" `
-    -Body $shortGuessBody
-
-$shortResult
-```
-
-A aplicação deve informar que a tentativa é muito curta.
-Como `C` tem menos caracteres que `CASA`, a resposta tem `result` com
-`Incorrect. Guess is too short`. Isso é uma resposta funcional da API, não
-um erro HTTP.
-
-Como verificação complementar, repita o fluxo pela interface web: abra `http://localhost:8080`, crie uma partida na página Maker, copie o `game_id`, acesse Breaker, informe o identificador e envie tentativas. Confirme que a interface apresenta os resultados recebidos da API.
-
-### 6.4. Testar três réplicas e o balanceamento de carga
-
-Solicite três instâncias do backend e confira os containers:
-
-```powershell
-docker compose up -d --scale backend=3
-docker compose ps backend
-```
-
-Devem aparecer três containers do serviço `backend`, em estado `Up` e, após os healthchecks, `healthy`.
-O primeiro comando imprime a ação de iniciar/recriar serviços; o segundo
-mostra tabela com três linhas backend e a porta interna `5000/tcp` (sem
-publicação direta). Nomes de container variam; três linhas `healthy` são
-critério de prontidão.
-
-Gere 30 requisições ao endpoint de saúde por meio do NGINX:
-
-```powershell
-$jobs = 1..30 | ForEach-Object {
-    Start-Job -ScriptBlock {
-        try {
-            $response = Invoke-RestMethod `
-                -Uri "http://localhost:8080/health" `
-                -TimeoutSec 15
-
-            if ($response.status -eq "ok") {
-                "OK"
-            }
-            else {
-                "RESPOSTA INESPERADA"
-            }
-        }
-        catch {
-            "ERRO"
-        }
-    }
-}
-
-$jobs | Wait-Job | Out-Null
-$results = $jobs | Receive-Job
-$results | Group-Object | Select-Object Name, Count
-$jobs | Remove-Job
-```
-
-`Start-Job` e atribuições não imprimem resultados durante a execução;
-`Wait-Job` espera os 30 jobs. `Receive-Job` coleta exatamente os textos
-`OK`, `RESPOSTA INESPERADA` ou `ERRO`; `Group-Object`/`Select-Object`
-contam cada categoria. Saída esperada:
-
-```text
-Name Count
----- -----
-OK      30
-```
-
-Não aprove se houver `ERRO` ou outra resposta; verifique os logs e repita
-apenas após corrigir a causa. `Remove-Job` remove os jobs PowerShell, não
-os containers.
-
-Para verificar quais réplicas receberam as requisições, consulte o log de acesso configurado no NGINX:
-
-```powershell
-docker compose exec frontend sh -c "grep 'upstream=' /var/log/nginx/backend_access.log | tail -n 40"
-```
-
-Observe o campo `upstream`. Ele registra o IP e a porta do backend selecionado. Para relacionar os IPs aos containers:
-
-```powershell
-docker compose ps -q backend | ForEach-Object {
-    docker inspect $_ --format '{{.Name}} {{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}'
-}
-```
-
-`exec` imprime as linhas de acesso que correspondem a `upstream=`; `tail`
-limita a 40 entradas. Cada linha deve conter o upstream escolhido pelo
-NGINX. O pipeline seguinte lista IDs de containers e `docker inspect`
-imprime nome e IP de cada réplica. Sem tráfego recente ou sem arquivo de
-log, o `grep` pode não retornar linhas; isso não comprova balanceamento.
-
-**Critério de aprovação:** devem existir três réplicas saudáveis; as requisições devem responder com sucesso; e os logs do NGINX devem mostrar encaminhamento para as três instâncias. A distribuição numérica não precisa ser exatamente igual, pois depende das conexões e dos tempos de resposta.
-
-### 6.5. Testar a política de reinicialização automática
-
-Os serviços possuem `restart: unless-stopped`. Essa política reinicia um container quando seu processo principal termina inesperadamente. Um healthcheck que apenas muda para `unhealthy` não provoca, sozinho, a reinicialização.
-
-O teste abaixo encerra o processo Flask de uma única réplica, sem solicitar uma parada manual do container. Isso permite observar a política de reinício do Docker. Execute-o somente se estiver confortável em interromper brevemente uma réplica do backend.
-
-Primeiro, selecione uma réplica e registre seu PID no host Docker e o contador atual:
-
-```powershell
-$backendId = (docker compose ps -q backend | Select-Object -First 1).Trim()
-$hostPid = docker inspect $backendId --format '{{.State.Pid}}'
-
-docker inspect $backendId --format 'Container={{.Name}} | Status={{.State.Status}} | Restart={{.HostConfig.RestartPolicy.Name}} | RestartCount={{.RestartCount}} | HostPID={{.State.Pid}}'
-```
-
-As duas atribuições capturam ID e PID, sem imprimir. `docker inspect`
-imprime nome, estado, política, contador e PID. Confira que o container foi
-selecionado e que o contador inicial foi anotado antes de interromper o
-processo.
-
-Confirme que o PID corresponde ao processo Flask:
-
-```powershell
-docker run --rm --pid=host --entrypoint sh guessgame-backend:1.0.0 -c "cat /proc/$hostPid/comm"
-```
-
-Uma saída esperada é `flask` ou o nome do processo principal correspondente
-à imagem/tag em uso. Se o processo não for o Flask, **não execute o kill**.
-Em seguida, encerre esse processo:
-
-```powershell
-docker run --rm --pid=host --entrypoint sh guessgame-backend:1.0.0 -c "kill -9 $hostPid"
-```
-
-Quando o container auxiliar executa com sucesso, `kill -9` normalmente não
-imprime texto; isso não é falha. Seu código de saída deve ser zero. Se o
-comando informar PID inválido, falta de permissão ou falha ao acessar o host
-PID namespace, **não repita em outros processos**; pare e use logs/estado
-para diagnóstico.
-
-Aguarde e consulte novamente o container:
-
-```powershell
-Start-Sleep -Seconds 10
-
-docker inspect $backendId --format 'Container={{.Name}} | Status={{.State.Status}} | ExitCode={{.State.ExitCode}} | Restart={{.HostConfig.RestartPolicy.Name}} | RestartCount={{.RestartCount}}'
-
-docker compose ps backend
-```
-
-**Critério de aprovação:** o `RestartCount` da réplica testada deve aumentar e o serviço deve voltar a `running`/`healthy`. Se a imagem tiver uma tag diferente de `guessgame-backend:1.0.0`, substitua essa referência nos dois comandos `docker run` pela imagem efetivamente construída, que pode ser conferida com:
-
-O primeiro `docker inspect` após o intervalo mostra o estado e novo contador;
-o segundo imprime a tabela da réplica backend. `RestartCount` deve ser maior
-que o valor anotado antes; `Up` e depois `healthy` indicam recuperação. Se o
-processo permanecer encerrado ou o contador não mudar, o teste não passou.
-
-```powershell
-docker compose images backend
-```
-
-Esse comando lista a imagem realmente associada ao serviço. Confirme
-`REPOSITORY` e `TAG` antes de usar os comandos que executam auxiliares.
-
-### 6.6. Testar a persistência do PostgreSQL
-
-O Compose monta o volume nomeado `postgres_data` em `/var/lib/postgresql/data`. Este teste verifica se os registros continuam disponíveis após reiniciar o banco e recriar os containers sem remover o volume.
-
-Primeiro, confirme que a variável `$gameId` ainda existe no mesmo terminal PowerShell e consulte a quantidade de partidas:
-
-```powershell
-docker compose exec database psql -U guessuser -d guessgame -c "SELECT COUNT(*) AS total_partidas FROM game;"
-```
-
-Saída típica do `psql`:
-
-```text
- total_partidas
-----------------
-              8
-(1 row)
-```
-
-O número depende do banco; anote-o para comparar. Reinicie somente o PostgreSQL:
-
-```powershell
-docker compose restart database
-```
-
-Saída típica: `Container ... Restarting` seguido de `Started`. Isso solicita
-reinicialização do serviço; não confirma que o banco já está aceitando
-conexões.
-
-Aguarde o estado saudável:
-
-```powershell
-docker compose ps database
-```
-
-Quando o estado estiver `Up (healthy)`, repita a consulta:
-
-```powershell
-docker compose exec database psql -U guessuser -d guessgame -c "SELECT COUNT(*) AS total_partidas FROM game;"
-```
-
-A contagem deve permanecer igual.
-`docker compose ps database` imprime a linha do banco; o sufixo
-`(healthy)` confirma que seu healthcheck passou. A segunda consulta SQL
-deve retornar a mesma contagem da primeira.
-
-Para validar também a persistência após a remoção e recriação dos containers, execute:
-
-```powershell
-# Remove containers e rede, mas preserva o volume nomeado.
-docker compose down
-
-# Recria os serviços e mantém as três réplicas do backend.
-docker compose up -d --build --scale backend=3
-```
-
-`down` imprime parada/remoção de containers e rede, não do volume nomeado.
-O segundo comando constrói/inicia novamente sem remover `postgres_data`.
-Saídas variam; continue apenas após `docker compose ps` confirmar serviços
-saudáveis e compare a contagem SQL com a anotada. Se usar `down -v`, o volume
-é removido e este teste de persistência deixa de ser válido.
-
-Aguarde os serviços ficarem saudáveis:
-
-```powershell
-docker compose ps
-```
-
-Repita a consulta SQL e compare a contagem:
-
-```powershell
-docker compose exec database psql -U guessuser -d guessgame -c "SELECT COUNT(*) AS total_partidas FROM game;"
-```
-
-Como verificação adicional, tente acessar a partida criada anteriormente usando as variáveis `$gameId` e `$password`:
-
-```powershell
-$persistedGuessBody = @{
-    guess = $password
-} | ConvertTo-Json
-
-Invoke-RestMethod `
-    -Uri "http://localhost:8080/guess/$gameId" `
-    -Method Post `
-    -ContentType "application/json" `
-    -Body $persistedGuessBody
-```
-
-Saída esperada em PowerShell:
-
-```text
-result
-------
-Correct
-```
-
-O identificador e a variável `$password` precisam ser os mesmos da criação
-anterior. Um 404 indica que a partida não foi encontrada; não crie outra
-partida para mascarar essa falha.
-
-**Critério de aprovação:** a contagem de partidas deve permanecer igual e a partida criada antes da recriação dos containers deve continuar acessível. Nunca use `docker compose down -v` neste teste, pois `-v` remove o volume e os dados persistidos.
-
-> **Resultado observado durante a validação deste projeto:** havia 8 partidas antes do reinício do container PostgreSQL. Após `docker compose restart database`, o container voltou a `healthy` e a consulta continuou retornando 8 partidas. Esse resultado comprova a persistência após reiniciar o banco; execute também o teste de `down`/`up` acima para validar a preservação do volume durante a recriação dos containers.
-
-### 6.7. Testar a atualização independente das imagens
-
-As imagens dos serviços são parametrizadas por nome e tag no `docker-compose.yml`. Os valores padrão são:
-
-- Backend: `guessgame-backend:1.0.0`;
-- Frontend: `guessgame-frontend:1.0.0`;
-- Documentação: `guessgame-docs:1.0.0`;
-- PostgreSQL: `postgres:16-alpine`.
-
-Para testar a atualização do backend, altere `BACKEND_TAG` no arquivo `.env` para uma nova versão, por exemplo `1.0.1`. Se ainda não existir um `.env`, crie-o a partir do `.env.example` antes de editar.
-
-```powershell
-docker compose build backend
-docker compose up -d --no-deps --scale backend=3 backend
-docker compose images backend
-```
-
-Para o frontend, altere `FRONTEND_TAG` no `.env` e execute:
-
-```powershell
-docker compose build frontend
-docker compose up -d --no-deps frontend
-docker compose images frontend
-```
-
-Para a documentação, altere `DOCS_TAG` e execute:
-
-```powershell
-docker compose build docs
-docker compose up -d --no-deps docs
-docker compose images docs
-```
-
-Em cada bloco, `docker compose build SERVICO` mostra etapas de build e
-termina sem erro quando a imagem é construída; `up --no-deps` recria somente
-o serviço indicado sem iniciar suas dependências; `images SERVICO` lista
-repositório, tag, ID e tamanho da imagem. Confirme que a coluna `TAG`
-corresponde à versão que definiu no `.env`. As mensagens e IDs mudam entre
-máquinas. Se o Compose falhar ao encontrar um Dockerfile ou contexto, pare
-e confira a configuração antes de alterar tags de outros componentes.
-
-**Critério de aprovação:** a imagem do serviço deve ser construída com a tag escolhida e o serviço deve ser recriado sem exigir alteração no código dos outros componentes. Após cada atualização, confira `docker compose ps` e acesse a aplicação ou documentação correspondente.
-
-O PostgreSQL é diferente dos serviços da aplicação: uma atualização de versão principal pode exigir migração de dados. Faça backup e siga a documentação oficial do PostgreSQL antes de alterar `POSTGRES_IMAGE`. Não trate a simples troca da tag como um procedimento de migração.
-
-### 6.8. Executar os testes automatizados do backend
-
-Os testes do Flask usam `TESTING=True` e o `HashRepository`, mantendo os dados em memória. Eles verificam o comportamento dos endpoints, mas não substituem o teste de persistência PostgreSQL.
-
-Na raiz do projeto, instale as dependências de desenvolvimento e execute o Pytest:
-
-```powershell
-python -m pip install -r requirements-dev.txt
-python -m pytest tests/test_app.py -v
-```
-
-Na versão atual do projeto, `tests/test_app.py` contém três testes:
-
-- `test_app_does_not_print_database_password`: verifica que a senha não aparece na saída.
-- `test_create_game`: verifica a criação de uma partida e o identificador de oito caracteres.
-- `test_guess`: verifica palpites corretos e incorretos e o tratamento de uma partida inexistente.
-
-A saída deve indicar que os três testes passaram:
-
-```text
-tests/test_app.py::test_app_does_not_print_database_password PASSED
-tests/test_app.py::test_create_game PASSED
-tests/test_app.py::test_guess PASSED
-
-========================= 3 passed =========================
-```
-
-`pip install` apresenta mensagens de dependências instaladas ou já
-satisfeitas; termine sem erro. O Pytest imprime um `PASSED` por teste e
-resumo `3 passed`; código de saída zero indica sucesso. Um `FAILED`,
-`ERROR` ou falha durante importação exige corrigir dependências/código antes
-de prosseguir.
-
-Se o ambiente já estiver configurado, não é necessário reinstalar as dependências a cada execução.
-
-### 6.9. Executar os testes automatizados do frontend
-
-Entre na pasta do frontend e instale as dependências exatamente conforme o `package-lock.json`:
-
-```powershell
-Set-Location frontend
-npm ci
-```
-
-`Set-Location` não imprime nada; confirme a pasta com `Get-Location` se
-houver dúvida. `npm ci` imprime progresso e encerra com o total de pacotes;
-erro de lockfile/dependência impede os testes. Não altere o lockfile para
-forçar uma instalação sem investigar a causa.
-
-Execute os testes Jest e React Testing Library:
-
-```powershell
-npm test -- --watchAll=false
-```
-
-Os testes existentes verificam a navegação e os componentes do frontend. A saída resumida esperada é:
-
-```text
-PASS src/App.test.tsx
-PASS src/components/Breaker.test.tsx
-
-Test Suites: 2 passed, 2 total
-Tests:       6 passed, 6 total
-```
-
-A quantidade e o nome dos testes podem mudar caso o projeto receba novos testes.
-`PASS` identifica cada arquivo de teste; o resumo informa suites e casos.
-Uma suite/teste `FAIL` ou um processo que não termina indica que o frontend
-não foi validado.
-
-### 6.10. Executar o teste End-to-End com Cypress
-
-Mantenha os containers em execução e confirme que `http://localhost:8080` está acessível. Ainda dentro da pasta `frontend`, execute:
-
-```powershell
-npx cypress run `
-    --config baseUrl=http://localhost:8080 `
-    --spec cypress/e2e/fulltest.cy.ts
-```
-
-O teste percorre o fluxo principal pelo navegador, incluindo a criação de partida e o envio de tentativas.
-
-A saída esperada indica dois cenários aprovados:
-
-```text
-Running:  fulltest.cy.ts
-
-  TestApp
-    ✓ Full Program
-    ✓ Same URL Post
-
-  2 passing
-```
-
-`Running` identifica a especificação executada; cada marca de aprovação é
-um cenário Cypress; `2 passing` é o resumo esperado. A quantidade pode
-mudar com os testes do projeto. Erro de servidor ou `failing` exige
-investigar a aplicação antes de declarar aprovação.
-
-Ao terminar, retorne à raiz do projeto:
-
-```powershell
-Set-Location ..
-```
-
-`Set-Location ..` não imprime saída e volta de `frontend` para a raiz do
-repositório. Confirme com `Get-Location` se o próximo comando não encontrar
-`docker-compose.yml`.
-
-### 6.11. Verificar os arquivos e as políticas de reinicialização
-
-Confira a configuração final do Compose:
-
-```powershell
-docker compose config
-```
-
-Ao contrário de `config --quiet`, esse comando imprime a configuração
-Compose já expandida em YAML. Verifique a lista `services`, imagens,
-portas, volume `postgres_data` e rede `guessgame-network`; não publique
-variáveis ou credenciais que apareçam na saída. Com erro, não execute
-`up` antes de corrigir.
-
-Para conferir a política de reinicialização aplicada aos containers em execução:
-
-```powershell
-docker compose ps -q | ForEach-Object {
-    docker inspect $_ --format '{{.Name}} | Restart={{.HostConfig.RestartPolicy.Name}} | Status={{.State.Status}}'
-}
-```
-
-O pipeline imprime uma linha por container retornado por `docker compose
-ps -q`, com nome, política e status. Espera-se `Restart=unless-stopped`;
-container ausente não produz linha. O Compose deve continuar declarando o
-volume `postgres_data` e a rede `guessgame-network`.
-
-### 6.12. Encerrar os serviços sem apagar os dados
-
-Depois de concluir os testes, encerre os containers:
-
-```powershell
-docker compose down
-```
-
-Esse comando remove os containers e a rede do projeto, mas preserva o volume nomeado do PostgreSQL.
-
-Saída típica **ilustrativa**: linhas indicando `Stopped`/`Removed` para
-containers e `Network ... Removed`. Depois, `docker compose ps -a` não deve
-mostrar containers ativos desse projeto; o volume permanece. Se aparecer
-erro, examine o nome e contexto antes de repetir. `down -v` não é equivalente
-e apagaria volumes.
-
-Não execute `docker compose down -v` se quiser manter os dados armazenados.
-
-### 6.13. Checklist de validação do usuário
-
-Use esta lista para acompanhar a execução e registrar os resultados:
-
-- [ ] `docker compose config --quiet` terminou sem erro.
-- [ ] Os quatro serviços iniciaram e ficaram saudáveis.
-- [ ] A aplicação abriu em `http://localhost:8080`.
-- [ ] A documentação abriu em `http://localhost:8081`.
-- [ ] O endpoint `/health` retornou `ok`.
-- [ ] Foi possível criar uma partida e obter `game_id`.
-- [ ] Um palpite correto retornou `Correct`.
-- [ ] Um palpite incorreto retornou feedback de erro.
-- [ ] A interface Maker/Breaker foi testada no navegador.
-- [ ] Três réplicas do backend ficaram saudáveis.
-- [ ] As requisições foram atendidas e o log NGINX mostrou as três réplicas.
-- [ ] O teste de falha do processo aumentou o `RestartCount` e o backend voltou a ficar saudável.
-- [ ] A contagem de partidas no PostgreSQL permaneceu igual após reiniciar o banco.
-- [ ] Os dados permaneceram após `docker compose down` e `docker compose up`.
-- [ ] A atualização versionada de pelo menos um serviço foi testada.
-- [ ] Os testes automatizados do backend passaram.
-- [ ] Os testes automatizados do frontend passaram.
-- [ ] O teste E2E do Cypress passou.
-- [ ] A política `unless-stopped` e o volume `postgres_data` foram conferidos.
-
-### 6.14. Resumo dos requisitos e evidências
-
-| Requisito | Teste | Evidência |
-|---|---|---|
-| Aplicação funcional | 6.2 e 6.3 | Interface e API respondendo |
-| Comunicação entre frontend, backend e banco | 6.3 | Criação e consulta de partida |
-| Balanceamento entre múltiplos backends | 6.4 | Três réplicas e IPs distintos no log `upstream` |
-| Reinicialização automática | 6.5 | `RestartCount` aumenta e réplica retorna a `healthy` |
-| Persistência em volume separado | 6.6 | Contagem e partida preservadas após reinício e recriação |
-| Atualização independente por imagem/tag | 6.7 | Serviço atualizado com imagem versionada |
-| Testes automatizados do backend | 6.8 | Pytest aprovado |
-| Testes automatizados do frontend | 6.9 | Jest aprovado |
-| Teste integrado no navegador | 6.10 | Cypress aprovado |
-
-A execução desses procedimentos fornece evidências práticas para a avaliação. Guarde as saídas do terminal e capturas de tela relevantes para anexar à entrega, se solicitado.
-
-## 7. Testes da versão Kubernetes — Unidade II
+## 5. Testes Kubernetes
 
 Esta seção organiza os testes da aplicação instalada no **k3d com Helm**.
 Os procedimentos completos, com comandos para Linux/WSL e PowerShell,
-estão na seção 2.4 deste guia. Diferentemente da seção 6, estes testes usam
-`kubectl` e não dependem de subir a aplicação com Docker Compose.
+estão na seção 2.4 deste guia. Os testes usam `kubectl` e os recursos
+declarados no chart.
 
 > **Antes de começar:** construa o ambiente pela seção 2.4, confirme que está
 > no contexto correto e execute testes de carga e reinício somente em um
 > laboratório autorizado. Eles podem interromper o jogo. Não exclua o PVC
 > nem o cluster se precisar preservar os dados.
 
-### 7.1. Conferir o cluster e a instalação
+### 5.1. Conferir o cluster e a instalação
 
 !!! warning "Estado desta execução"
     O deploy Helm está `deployed`; os três Deployments estão disponíveis,
@@ -3405,7 +2347,7 @@ o PVC `Bound`, os endpoints dos Services e as métricas do HPA. As métricas
 podem levar alguns minutos para aparecer. Para validar a execução de Pods
 em cada nó, siga [Testar execução em cada nó](#31-testar-execucao-em-cada-no).
 
-### 7.2. Executar os testes funcionais e de infraestrutura
+### 5.2. Executar os testes funcionais e de infraestrutura
 
 Execute os testes na ordem abaixo. Os links levam aos comandos completos,
 critérios de sucesso e instruções de limpeza na seção 2.4.
@@ -3431,7 +2373,7 @@ até concluir o teste de persistência. Depois, encerre o port-forward com
 confira se os nomes estão livres antes de criá-los e remova somente os
 recursos criados para o teste, conforme os respectivos procedimentos.
 
-### 7.3. Checklist e evidências
+### 5.3. Checklist e evidências
 
 - [ ] O servidor e o agente estão `Ready`; a API responde `ok`.
 - [ ] CoreDNS, Metrics Server e provisionador de armazenamento estão disponíveis.
@@ -3449,13 +2391,13 @@ reduziu para uma réplica com a carga removida. Consulte as saídas e limitaçõ
 [Construção e testes do cluster](kubernetes/construcao-testes.md); esses
 resultados não substituem a validação do seu próprio ambiente.
 
-## 8. Documentação técnica do projeto
+## 6. Documentação técnica do projeto
 
 Além da aplicação web, o projeto possui uma documentação técnica desenvolvida com MkDocs e o tema Material.
 
 A documentação apresenta informações sobre a arquitetura, tecnologias utilizadas, implementação, configurações, testes e execução do sistema.
 
-### 8.1. Acessando a documentação pelo navegador
+### 6.1. Acessando a documentação pelo navegador
 
 A documentação está organizada no diretório `docs/` do projeto.
 
@@ -3506,7 +2448,7 @@ O resultado esperado no navegador é o site MkDocs, não a interface do jogo.
 `docker compose ps docs` deve listar o container `docs` como `Up` e
 `healthy`; a porta `8081->80` liga o host ao NGINX dentro do container.
 
-### 8.2. Organização das páginas
+### 6.2. Organização das páginas
 
 Os arquivos Markdown da documentação estão organizados em seções temáticas para facilitar a consulta.
 
@@ -3519,7 +2461,6 @@ As principais categorias são:
 | Backend | Implementação Flask e persistência |
 | Frontend | React, TypeScript, componentes, HTML, CSS e JavaScript |
 | Testes | Pytest, Jest e Cypress |
-| Docker | Dockerfiles, Docker Compose e comandos |
 | Kubernetes | k3d, Helm, HPA, manifestos, kubectl e testes do cluster |
 | API | Visão geral, endpoints e Flask |
 | NGINX | Configuração do servidor web e proxy reverso |
@@ -3529,7 +2470,7 @@ As principais categorias são:
 
 **Observação:** a presença de um arquivo Markdown no diretório não garante que ele esteja disponível no menu do site. A navegação depende dos caminhos configurados no arquivo `docs/mkdocs.yml`.
 
-### 8.3. Consultando os arquivos diretamente
+### 6.3. Consultando os arquivos diretamente
 
 Os arquivos Markdown também podem ser consultados diretamente no código-fonte do projeto, dentro do diretório `docs/`.
 
@@ -3537,13 +2478,12 @@ Essa alternativa é útil quando o serviço de documentação não estiver dispo
 
 ---
 
-## 9. Solução de problemas
+## 7. Solução de problemas
 
 Esta seção apresenta algumas verificações básicas para situações em que a aplicação não inicia ou não pode ser acessada.
 
-Para a **Unidade II com Kubernetes**, verifique o contexto, os Pods e os
-logs com os comandos abaixo. O port-forward precisa permanecer ativo para
-acesso ao frontend:
+Verifique o contexto, os Pods e os logs com os comandos abaixo. O
+port-forward precisa permanecer ativo para acesso ao frontend:
 
 ```bash
 kubectl config current-context
@@ -3555,53 +2495,55 @@ kubectl -n guessgame logs deployment/guessgame-database
 
 Consulte eventos com `kubectl -n guessgame get events` e o
 [guia Kubernetes](kubernetes/kubernetes.md) para diagnóstico detalhado.
-Os comandos `docker compose` das seções seguintes atuam apenas nos serviços
-Compose, inclusive o container independente da documentação; não administram
-os Pods Kubernetes.
 
-### 9.1. A aplicação não abre no navegador
+### 7.1. A aplicação não abre no navegador
 
-Verifique se os containers estão em execução:
+Verifique se os Pods e Services estão disponíveis:
 
-```bash
-docker compose ps
+```text
+kubectl -n guessgame get deployments,pods,services
 ```
 
-Se o frontend não estiver ativo, consulte os logs:
+Se o frontend não estiver pronto, consulte os logs:
 
-```bash
-docker compose logs frontend
+```text
+kubectl -n guessgame logs deployment/guessgame-frontend
 ```
 
-Confirme também se a porta `8080` está disponível na máquina e se o Docker está em execução.
+Confirme também se a porta local usada pelo port-forward está disponível.
 
-### 9.2. O jogo não consegue criar uma partida
+### 7.2. O jogo não consegue criar uma partida
 
-Verifique o estado do backend:
+Verifique o estado e os logs do backend:
 
-```bash
-docker compose logs backend
+```text
+kubectl -n guessgame get deployment guessgame-backend
+kubectl -n guessgame logs deployment/guessgame-backend
 ```
 
 Confira também se o banco de dados está funcionando:
 
-```bash
-docker compose logs database
+```text
+kubectl -n guessgame get deployment guessgame-database
+kubectl -n guessgame logs deployment/guessgame-database
 ```
 
-O backend depende da disponibilidade do banco de dados para executar corretamente a configuração Docker do projeto.
+O backend depende da disponibilidade do banco para operar corretamente.
 
-### 9.3. O frontend abre, mas as operações não funcionam
+### 7.3. O frontend abre, mas as operações não funcionam
 
-Se a interface abrir normalmente, mas a criação de partidas ou o envio de tentativas apresentar falhas, verifique os logs do backend e do frontend:
+Se a interface abrir normalmente, mas a criação de partidas ou o envio de
+tentativas falhar, verifique os logs do frontend e do backend:
 
-```bash
-docker compose logs -f backend frontend
+```text
+kubectl -n guessgame logs deployment/guessgame-frontend
+kubectl -n guessgame logs deployment/guessgame-backend
 ```
 
-O NGINX do frontend também é responsável por encaminhar as requisições da API. Problemas de configuração do proxy podem impedir a comunicação entre a interface e o backend.
+O NGINX do frontend encaminha as requisições da API. Consulte também o
+ConfigMap do frontend e os endpoints do Service `backend`.
 
-### 9.4. A documentação não abre
+### 7.4. A documentação não abre
 
 Verifique se o serviço `docs` está em execução:
 
@@ -3618,42 +2560,37 @@ docker compose logs -f docs
 Se o container não tiver sido criado ou estiver encerrado, tente reconstruir o serviço:
 
 ```bash
-docker compose up --build -d docs
+docker compose up -d --no-deps --build docs
 ```
 
 Se a construção falhar, examine a mensagem de erro apresentada no terminal. Ela pode indicar problemas com dependências, arquivos de configuração ou referências utilizadas durante o build.
 
 Confirme também se a porta `8081` não está sendo utilizada por outro programa.
 
-### 9.5. Reiniciando os serviços
+### 7.5. Reiniciando os componentes Kubernetes
 
-Para reiniciar os serviços:
+Para reiniciar o backend e acompanhar sua recuperação:
 
-```bash
-docker compose restart
+```text
+kubectl -n guessgame rollout restart deployment/guessgame-backend
+kubectl -n guessgame rollout status deployment/guessgame-backend --timeout=180s
 ```
 
-Para reconstruir as imagens e iniciar novamente os serviços principais do jogo:
+Não reinicie o banco sem necessidade: o procedimento causa uma interrupção
+temporária. Para reconstruir somente o container de documentação:
 
-```bash
-docker compose up --build -d database backend frontend
-```
-
-Para reconstruir e iniciar todos os serviços, incluindo a documentação:
-
-```bash
-docker compose up --build -d
+```text
+docker compose up -d --no-deps --build docs
 ```
 
 ---
 
-## 10. Considerações finais
+## 8. Considerações finais
 
-O Guess Game foi desenvolvido a partir de um projeto-base em Flask e evoluiu para uma aplicação web organizada em serviços independentes.
-
-A utilização do Docker Compose simplifica a execução do ambiente, pois permite construir e iniciar o frontend, backend, banco de dados e documentação por meio de comandos centralizados.
-Na Unidade II, a aplicação é instalada no k3d pelo chart Helm, e a
-documentação continua podendo ser servida separadamente pelo Compose.
+O Guess Game foi desenvolvido a partir de um projeto-base em Flask e evoluiu
+para uma aplicação web organizada em componentes independentes. O chart Helm
+instala a aplicação no k3d; a documentação MkDocs é servida separadamente em
+um container NGINX.
 
 Para utilizar o sistema, basta acessar a página Home, criar uma partida na página Maker, compartilhar o identificador `game_id` e realizar as tentativas na página Breaker.
 

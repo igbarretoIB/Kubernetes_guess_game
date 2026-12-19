@@ -1,12 +1,8 @@
-# NGINX — Servidor Web, Proxy Reverso e Integração com Docker
+# NGINX — Servidor Web e Proxy Reverso
 
-!!! note "Escopo desta página"
-    A arquitetura, os trechos de configuração e os comandos Docker Compose
-    abaixo descrevem a Unidade I e o container independente da
-    documentação. Na Unidade II, o frontend usa o ConfigMap do chart,
-    encaminha a API ao Service `backend:5000` e é acessado por port-forward.
-    O `least_conn` e o DNS `127.0.0.11` descritos para Compose não se aplicam
-    à configuração NGINX ativa no Kubernetes. Consulte a
+!!! note "Configuração no cluster"
+    O frontend usa o ConfigMap do chart, encaminha a API ao Service
+    `backend:5000` e é acessado por port-forward. Consulte a
     [arquitetura Kubernetes](../inicio/arquitetura.md#arquitetura-kubernetes-do-guess-game).
 
 **Tecnologia:** NGINX  
@@ -14,7 +10,7 @@
 **Versão utilizada na documentação:** 1.28-alpine  
 **Aplicação:** Guess Game  
 **Arquitetura:** React + NGINX + Flask + PostgreSQL + MkDocs  
-**Orquestração:** Docker Compose
+**Orquestração da aplicação:** Kubernetes
 
 ---
 
@@ -57,78 +53,7 @@ No frontend, também permite centralizar o acesso à API. O navegador faz as req
 
 Na documentação, o NGINX atua como servidor HTTP para os arquivos gerados pelo MkDocs.
 
-## 1.3. Arquitetura Docker Compose — Unidade I
-
-A arquitetura utiliza quatro serviços Docker, sendo dois deles responsáveis por executar o NGINX.
-
-```text
-                         USUÁRIO
-                            |
-                            |
-                       Navegador
-                            |
-             +--------------+--------------+
-             |                             |
-             |                             |
-             v                             v
-     localhost:8080                localhost:8081
-             |                             |
-             v                             v
-     +------------------+          +------------------+
-     |    FRONTEND      |          |       DOCS       |
-     |                  |          |                  |
-     | React + NGINX    |          | MkDocs + NGINX   |
-     |                  |          |                  |
-     | Porta interna 80 |          | Porta interna 80 |
-     +------------------+          +------------------+
-             |
-             |
-       Requisições API
-             |
-             v
-     +------------------+
-     |     BACKEND      |
-     |                  |
-     |      Flask       |
-     |                  |
-     | Porta interna    |
-     |       5000       |
-     +------------------+
-             |
-             |
-             v
-     +------------------+
-     |     DATABASE     |
-     |                  |
-     |    PostgreSQL    |
-     |                  |
-     | Porta interna    |
-     |       5432       |
-     +------------------+
-```
-
-A arquitetura pode ser dividida em dois fluxos independentes:
-
-**Aplicação principal:**
-
-1. O usuário acessa `http://localhost:8080`.
-2. O Docker encaminha a conexão para a porta 80 do container frontend.
-3. O NGINX entrega os arquivos estáticos do React.
-4. Quando o React realiza uma chamada à API, o NGINX encaminha a requisição para o backend.
-5. O Flask processa a solicitação.
-6. Quando necessário, o backend acessa o PostgreSQL.
-7. A resposta retorna pelo NGINX até o navegador.
-
-**Documentação:**
-
-1. O usuário acessa `http://localhost:8081`.
-2. O Docker encaminha a conexão para a porta 80 do container docs.
-3. O NGINX disponibiliza os arquivos HTML, CSS, JavaScript e demais recursos gerados pelo MkDocs.
-4. O navegador apresenta a documentação.
-
-O serviço `docs` não encaminha requisições para o backend Flask. Ele funciona como servidor dos arquivos estáticos da documentação.
-
-## 1.4. Portas utilizadas
+## 1.3. Portas utilizadas
 
 | Serviço | Tecnologia | Porta interna | Porta no host |
 |---|---|---:|---:|

@@ -8,14 +8,10 @@ Desenvolvida utilizando Python e Flask, ela disponibiliza endpoints HTTP que per
 
 A API recebe as requisições realizadas pelo frontend React, interpreta os dados enviados, executa as operações correspondentes e retorna os resultados no formato JSON.
 
-No ambiente Docker, a comunicação entre frontend e backend é intermediada pelo NGINX, que atua como servidor web e proxy reverso.
-
-Na implantação Kubernetes, o NGINX também encaminha a API, mas sua
-configuração vem do ConfigMap do chart e aponta para o Service
-`backend:5000`. Os exemplos de rede Docker, `flask_backend` e
-`127.0.0.11` desta página descrevem a alternativa Compose, não a
-configuração ativa no cluster. O navegador acessa o frontend por
-port-forward; consulte a [arquitetura Kubernetes](../inicio/arquitetura.md#arquitetura-kubernetes-do-guess-game).
+Na implantação Kubernetes, o NGINX recebe sua configuração do ConfigMap do
+chart e encaminha a API ao Service `backend:5000`. O navegador acessa o
+frontend por port-forward; consulte a
+[arquitetura Kubernetes](../inicio/arquitetura.md#arquitetura-kubernetes-do-guess-game).
 
 A arquitetura utiliza as seguintes tecnologias:
 
@@ -29,9 +25,8 @@ A arquitetura utiliza as seguintes tecnologias:
 | Flask-CORS | Suporte ao compartilhamento de recursos entre origens |
 | JSON | Formato de comunicação entre frontend e backend |
 | Repository Pattern | Abstração do acesso aos dados |
-| PostgreSQL | Banco relacional usado pelo Compose e pelo Kubernetes |
-| Docker Compose | Execução alternativa da Unidade I |
-| Kubernetes / k3d | Orquestração da aplicação na Unidade II |
+| PostgreSQL | Banco relacional da aplicação |
+| Kubernetes / k3d | Orquestração da aplicação |
 
 ## 2. Arquitetura da aplicação
 
@@ -40,56 +35,6 @@ A aplicação é dividida em componentes independentes, cada um responsável por
 O frontend é desenvolvido com React e disponibiliza a interface do jogo. O NGINX entrega os arquivos estáticos gerados durante a compilação do React e encaminha as requisições destinadas à API para o backend Flask.
 
 O Flask processa as requisições, executa as regras do jogo e utiliza a camada Repository para armazenar ou recuperar informações das partidas.
-
-### 2.1. Arquitetura Docker Compose
-
-```mermaid
-flowchart TD
-    U[Usuário / Navegador]
-
-    subgraph HOST["Computador do usuário"]
-        P[localhost:8080]
-    end
-
-    subgraph DOCKER["Docker Compose"]
-        subgraph FRONT["Container frontend"]
-            N[NGINX]
-            R[Arquivos React compilados]
-            N --> R
-        end
-
-        subgraph BACK["Container backend"]
-            F[Flask API]
-            G[Game Routes]
-            L[Regras do jogo]
-            REP[Repository]
-            F --> G
-            G --> L
-            G --> REP
-        end
-
-        subgraph DB["Container database"]
-            PG[(PostgreSQL)]
-        end
-    end
-
-    U --> P
-    P --> N
-    N -->|Arquivos HTML, CSS e JS| U
-    N -->|Proxy HTTP: backend:5000| F
-    REP --> PG
-```
-
-No Compose, o navegador acessa a porta `8080` do computador, mapeada para a
-porta `80` do container frontend. No Kubernetes, o port-forward estabelece
-o acesso local à porta `80` do Service.
-
-O NGINX possui duas responsabilidades principais:
-
-1. Entregar os arquivos estáticos da aplicação React.
-2. Encaminhar determinadas requisições HTTP para a API Flask.
-
-O backend, por sua vez, não precisa ser publicado diretamente no computador do usuário. Ele é acessado pelo NGINX através da rede interna do Docker.
 
 ### 2.2. Fluxo de comunicação entre os componentes
 
@@ -126,71 +71,6 @@ Na tentativa de resolução, o fluxo é semelhante, mas a operação envolve a r
 ## 3. Comunicação entre React, NGINX e Flask
 
 Esta seção descreve um dos aspectos mais importantes da arquitetura: como o frontend consegue acessar a API sem precisar conhecer diretamente o endereço interno do backend.
-
-### 3.1. Comunicação no ambiente Docker
-
-No arquivo `docker-compose.yml`, o serviço frontend publica a porta `8080` do computador na porta `80` do container:
-
-```yaml
-frontend:
-  ports:
-    - "8080:80"
-```
-
-Isso significa:
-
-| Endereço | Finalidade |
-|---|---|
-| `http://localhost:8080` | Acesso à aplicação pelo navegador |
-| `http://localhost:8080/create` | Caminho utilizado para criação de partidas |
-| `http://localhost:8080/guess/<game_id>` | Caminho utilizado para enviar palpites |
-| `http://localhost:8080/health` | Verificação de saúde do backend através do NGINX |
-
-O navegador acessa somente o serviço frontend.
-
-Quando uma requisição é destinada à API, o NGINX identifica o caminho e encaminha a chamada ao backend.
-
-### 3.2. Comunicação pela rede interna do Docker
-
-O Compose conecta os serviços à rede `guessgame-network`.
-
-Essa rede permite que os containers se comuniquem utilizando os nomes dos serviços como nomes de host.
-
-No arquivo `frontend/default.conf`, existe a configuração:
-
-```nginx
-upstream flask_backend {
-    zone flask_backend 64k;
-    server backend:5000 resolve;
-}
-```
-
-O bloco `upstream` define um servidor de destino chamado `flask_backend`.
-
-O endereço:
-
-```text
-backend:5000
-```
-
-representa:
-
-- `backend`: nome do serviço Flask definido no Docker Compose.
-- `5000`: porta utilizada pela aplicação Flask dentro do container.
-
-O NGINX também utiliza:
-
-```nginx
-resolver 127.0.0.11 valid=10s ipv6=off;
-```
-
-O endereço `127.0.0.11` corresponde ao DNS interno disponibilizado pelo Docker.
-
-Ele permite resolver o nome do serviço `backend` para o endereço IP atual do container.
-
-Isso é importante porque o endereço IP de um container pode mudar quando ele é recriado.
-
-**Importante:** o frontend não deve utilizar `http://backend:5000` diretamente no código executado pelo navegador. Esse nome é resolvido pela rede interna do Docker e não pelo computador do usuário. É o NGINX que utiliza esse endereço para encaminhar as requisições.
 
 ### 3.3. Configuração do proxy reverso
 
@@ -380,61 +260,6 @@ ENV REACT_APP_BACKEND_URL=${REACT_APP_BACKEND_URL}
 O argumento é disponibilizado durante o processo de compilação da aplicação React.
 
 Como o projeto utiliza Create React App (`react-scripts`), variáveis com o prefixo `REACT_APP_` podem ser acessadas pelo código frontend por meio de `process.env`.
-
-### 4.1. Configuração no Docker Compose
-
-O serviço frontend define:
-
-```yaml
-frontend:
-  build:
-    context: ./frontend
-    dockerfile: Dockerfile
-    args:
-      REACT_APP_BACKEND_URL: ""
-```
-
-O valor é uma string vazia.
-
-Consequentemente, as chamadas realizadas pelo React utilizam caminhos relativos à origem atual:
-
-```typescript
-fetch(`${backendUrl}/create`, {
-    method: 'POST',
-    // ...
-});
-```
-
-Com `backendUrl` vazio, o caminho resultante é:
-
-```text
-/create
-```
-
-O navegador envia a requisição para a mesma origem da aplicação, e o NGINX identifica o caminho e encaminha a chamada ao Flask.
-
-O fluxo é:
-
-```text
-React
-  |
-  | fetch('/create')
-  v
-Navegador
-  |
-  | POST http://localhost:8080/create
-  v
-NGINX
-  |
-  | Proxy reverso
-  v
-backend:5000/create
-  |
-  v
-Flask
-```
-
-Essa configuração evita que o navegador precise acessar diretamente o endereço interno do backend.
 
 ### 4.2. Variável definida durante o build
 
@@ -904,30 +729,6 @@ A aplicação monta a string de conexão e instancia `PostgresRepository`.
 
 O banco utilizado depende das variáveis de ambiente carregadas pelo Flask.
 
-### 7.6. Qual repositório é utilizado no Docker Compose?
-
-O arquivo `docker-compose.yml` configura:
-
-```yaml
-backend:
-  environment:
-    FLASK_DB_TYPE: postgres
-    FLASK_DB_NAME: guessgame
-    FLASK_DB_USER: guessuser
-    FLASK_DB_PASSWORD: guesspassword
-    FLASK_DB_HOST: database
-```
-
-Portanto, no ambiente Docker Compose atual, o repositório selecionado é:
-
-```python
-PostgresRepository
-```
-
-O serviço `database` executa o PostgreSQL e disponibiliza o banco `guessgame`.
-
-O backend utiliza o nome `database` para acessar esse serviço pela rede interna do Docker.
-
 ### 7.7. Fluxo de seleção
 
 ```mermaid
@@ -1165,18 +966,6 @@ Essa configuração aplica o suporte CORS à aplicação Flask utilizando os pad
 
 O código não define uma lista explícita de origens autorizadas.
 
-### 10.2. CORS no ambiente Docker
-
-No ambiente Docker Compose, o frontend utiliza o endereço da própria origem:
-
-```text
-http://localhost:8080
-```
-
-As requisições para `/create` e `/guess/...` são encaminhadas pelo NGINX ao backend.
-
-Para o navegador, a chamada continua sendo realizada na mesma origem da interface, não sendo necessário habilitar CORS para esse fluxo normal de comunicação.
-
 ### 10.3. CORS na execução local
 
 Quando o React e o Flask são executados separadamente, por exemplo:
@@ -1192,128 +981,7 @@ Nesse cenário, a configuração `CORS(app)` permite o compartilhamento de recur
 
 Em ambientes de produção, recomenda-se restringir as origens autorizadas aos domínios realmente utilizados pela aplicação.
 
-## 11. Docker Compose e inicialização dos serviços
-
-O arquivo `docker-compose.yml` organiza os serviços necessários para executar a aplicação.
-
-Os principais serviços são:
-
-| Serviço | Responsabilidade | Porta interna |
-|---|---|---|
-| `database` | Banco PostgreSQL | 5432 |
-| `backend` | API Flask | 5000 |
-| `frontend` | React servido pelo NGINX | 80 |
-| `docs` | Documentação do projeto | Configuração própria |
-
-### 11.1. Dependência do backend
-
-O serviço backend depende do PostgreSQL:
-
-```yaml
-depends_on:
-  database:
-    condition: service_healthy
-```
-
-A condição `service_healthy` faz com que o Compose aguarde o PostgreSQL passar pelo healthcheck antes de iniciar o backend.
-
-O healthcheck do PostgreSQL utiliza `pg_isready` para verificar se o servidor está aceitando conexões.
-
-### 11.2. Healthcheck do backend
-
-O backend possui um healthcheck que consulta:
-
-```text
-http://127.0.0.1:5000/health
-```
-
-O endpoint precisa responder corretamente para que o container seja considerado saudável.
-
-### 11.3. Dependência do frontend
-
-O frontend depende do backend:
-
-```yaml
-depends_on:
-  backend:
-    condition: service_healthy
-```
-
-Dessa forma, o Compose aguarda o backend apresentar estado saudável antes de iniciar o frontend.
-
-### 11.4. Healthcheck do frontend
-
-O frontend verifica se o NGINX está respondendo na porta 80:
-
-```yaml
-test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
-```
-
-Esse teste verifica a disponibilidade do servidor web, não a execução de todas as funcionalidades da aplicação.
-
-### 11.5. Ordem lógica de inicialização
-
-```mermaid
-flowchart TD
-    A[Docker Compose] --> B[Iniciar PostgreSQL]
-    B --> C{PostgreSQL saudável?}
-    C -->|Não| C
-    C -->|Sim| D[Iniciar Flask]
-    D --> E{Backend saudável?}
-    E -->|Não| E
-    E -->|Sim| F[Iniciar NGINX + React]
-    F --> G{Frontend saudável?}
-    G -->|Sim| H[Aplicação disponível]
-    G -->|Não| G
-```
-
-Essa organização ajuda a evitar que os serviços dependentes sejam iniciados antes de suas dependências estarem disponíveis.
-
 ## 12. Execução da aplicação
-
-### 12.1. Execução com Docker Compose
-
-Na raiz do projeto, construa as imagens:
-
-```powershell
-docker compose build
-```
-
-Inicie os serviços:
-
-```powershell
-docker compose up -d
-```
-
-Verifique o estado:
-
-```powershell
-docker compose ps
-```
-
-Acompanhe os logs do backend:
-
-```powershell
-docker compose logs -f backend
-```
-
-Acompanhe os logs do frontend:
-
-```powershell
-docker compose logs -f frontend
-```
-
-Acompanhe os logs do banco:
-
-```powershell
-docker compose logs -f database
-```
-
-A aplicação React estará disponível em:
-
-```text
-http://localhost:8080
-```
 
 ### 12.2. Execução local do backend
 
@@ -1512,8 +1180,6 @@ Para aprofundar o funcionamento dos componentes, consulte:
 - [Flask](flask.md)
 - [Frontend — Visão geral](../frontend/frontend.md)
 - [React](../frontend/react.md)
-- [Docker Compose](../docker/docker-compose.md)
-- [Dockerfiles](../docker/dockerfiles.md)
 
 Documentação oficial das tecnologias:
 

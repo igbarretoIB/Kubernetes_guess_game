@@ -1186,6 +1186,5 @@ Assim, a arquitetura separa claramente três responsabilidades:
 - [NGINX do Frontend](../nginx/frontend-nginx.md): configuração do servidor e proxy reverso.
 - [API](../api/api.md): arquitetura da API Flask.
 - [Endpoints](../api/endpoints.md): métodos, parâmetros e respostas dos endpoints.
-- [Docker Compose](../docker/docker-compose.md): configuração e integração dos serviços.
 - [Testes com Jest](../testes/jest.md): testes unitários e de componentes.
 - [Testes com Cypress](../testes/cypress.md): testes de ponta a ponta.

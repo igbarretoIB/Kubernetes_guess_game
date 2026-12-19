@@ -1,11 +1,11 @@
-# Guess Game — Kubernetes e Docker Compose
+# Guess Game — Kubernetes
 
 ## Kubernetes: construção, uso e testes sequenciais
 
 Este roteiro da Unidade II usa **k3d** na própria máquina ou, opcionalmente,
 na OVA do curso. Linux/WSL não é obrigatório: também há comandos para Windows
 PowerShell. O roteiro cria um cluster de laboratório e não requer Ingress
-nem reconstrução das imagens. A seção Docker Compose abaixo é da Unidade I.
+nem reconstrução das imagens.
 
 ### Arquitetura Kubernetes do Guess Game
 
@@ -14,7 +14,7 @@ flowchart TB
     USER["Usuário no navegador"]
     OP["Operador: Helm e kubectl"]
     PF["kubectl port-forward<br/>localhost:8080"]
-    DOCS["Documentação MkDocs<br/>Docker Compose: localhost:8081"]
+    DOCS["Documentação MkDocs<br/>localhost:8081"]
 
     subgraph CLUSTER["Cluster k3d / k3s: server e agent"]
         API["API e controladores Kubernetes"]
@@ -69,8 +69,8 @@ flowchart TB
 O fluxo do jogo passa pelo port-forward e pelos Services internos. O HPA usa
 as métricas para ajustar o Deployment, e o PostgreSQL persiste dados no PVC.
 O agendamento dos Pods entre server e agent varia; o server também pode
-receber workloads. O chart não cria Ingress nem o container de documentação,
-que é iniciado separadamente pelo Docker Compose.
+receber workloads. O chart não cria Ingress nem instala a documentação,
+que é servida separadamente em `http://localhost:8081`.
 
 ### Requisitos da Unidade II
 
@@ -637,8 +637,7 @@ substitui uma partida completa.
 
 ### 5. Acessar o frontend e jogar
 
-Confira se a porta local `8080` está livre. O frontend do Docker Compose
-também usa essa porta por padrão; não execute os dois acessos na mesma porta.
+Confira se a porta local `8080` está livre para o port-forward do frontend.
 Se preferir, use `8082:80` no comando abaixo e substitua `8080` por `8082`
 nos endereços e comandos dos testes seguintes.
 
@@ -717,15 +716,27 @@ Este teste consome CPU. Confirme que é um laboratório autorizado. Primeiro:
 ```text
 kubectl -n guessgame get hpa guessgame-backend
 kubectl -n guessgame top pods
-kubectl -n guessgame get pod teste-hpa --ignore-not-found
 ```
 
-Aguarde o HPA indicar uma réplica e métricas disponíveis. Se `teste-hpa` já
-existir, pare; não o apague se não for seu. Crie um gerador temporário:
+Aguarde o HPA indicar uma réplica e métricas disponíveis. Gere um nome
+temporário exclusivo para não colidir com Pods de testes anteriores.
+Mantenha os comandos de cada bloco no mesmo terminal.
 
-```text
-kubectl -n guessgame run teste-hpa --image=busybox:1.36 --restart=Never -- sh -c "for i in 1 2 3 4 5 6 7 8; do while true; do wget -q -O /dev/null http://backend:5000/health; done & done; sleep 240"
-kubectl -n guessgame wait --for=condition=Ready pod/teste-hpa --timeout=120s
+**PowerShell:**
+
+```powershell
+$loadName = "teste-hpa-$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())"
+kubectl -n guessgame run $loadName --image=busybox:1.36 --restart=Never -- sh -c "for i in 1 2 3 4 5 6 7 8; do while true; do wget -q -O /dev/null http://backend:5000/health; done & done; sleep 240"
+kubectl -n guessgame wait --for=condition=Ready "pod/$loadName" --timeout=120s
+kubectl -n guessgame get hpa guessgame-backend -w
+```
+
+**Linux/WSL:**
+
+```bash
+load_name="teste-hpa-$(date -u +%s)"
+kubectl -n guessgame run "$load_name" --image=busybox:1.36 --restart=Never -- sh -c "for i in 1 2 3 4 5 6 7 8; do while true; do wget -q -O /dev/null http://backend:5000/health; done & done; sleep 240"
+kubectl -n guessgame wait --for=condition=Ready "pod/$load_name" --timeout=120s
 kubectl -n guessgame get hpa guessgame-backend -w
 ```
 
@@ -734,8 +745,16 @@ observação com `Ctrl+C` assim que o backend escalar ou o prazo terminar. O
 processo de carga termina automaticamente após 240 segundos.
 **Mesmo em caso de falha**, encerre a carga removendo somente o Pod criado:
 
-```text
-kubectl -n guessgame delete pod teste-hpa --wait=true --timeout=90s
+```powershell
+kubectl -n guessgame delete pod $loadName --wait=true --timeout=90s
+kubectl -n guessgame get pods -l app=guessgame-backend -o wide
+kubectl -n guessgame describe hpa guessgame-backend
+```
+
+Em Linux/WSL, use o nome da variável desse shell:
+
+```bash
+kubectl -n guessgame delete pod "$load_name" --wait=true --timeout=90s
 kubectl -n guessgame get pods -l app=guessgame-backend -o wide
 kubectl -n guessgame describe hpa guessgame-backend
 ```
@@ -789,284 +808,81 @@ passos funcionais deste roteiro passaram; os três pulls públicos também
 foram forçados com `imagePullPolicy: Always`. O cluster e o PVC existentes
 foram mantidos, portanto uma recriação destrutiva do cluster não foi feita.
 
+### Evidências da revalidação local — 18/12/2026
+
+Os resultados abaixo foram verificados no cluster `guessgame-lab` já
+existente; a execução não foi uma instalação de clone limpo nem ocorreu na
+OVA do curso. Eles comprovam o funcionamento do ambiente atual, mas não
+substituem a validação independente nesses dois cenários.
+
+**Acesso ao frontend e fluxo da aplicação pelo port-forward:**
+
+Na revalidação, a porta local `8080` já estava ocupada; foi usado `18082`:
+
+```text
+kubectl -n guessgame port-forward service/frontend 18082:80
+```
+
+```text
+GET /health: ok
+POST /create: game_id=PmD2LAPF
+POST /guess: Correct
+```
+
+**Chart e estado final do cluster:**
+
+```text
+1 chart(s) linted, 0 chart(s) failed
+guessgame   guessgame   4   ...   deployed   guessgame-1.0.0
+NAME                                 READY   UP-TO-DATE   AVAILABLE
+deployment.apps/guessgame-backend    1/1   1   1
+deployment.apps/guessgame-database   1/1   1   1
+deployment.apps/guessgame-frontend   1/1   1   1
+NAME                REFERENCE                      TARGETS       MINPODS   MAXPODS   REPLICAS
+guessgame-backend   Deployment/guessgame-backend   cpu: 1%/50%   1   3   1
+NAME                 STATUS   VOLUME   CAPACITY   ACCESS MODES   STORAGECLASS
+guessgame-database   Bound   ...   1Gi   RWO   local-path
+> kubectl -n guessgame get ingress
+No resources found in guessgame namespace.
+```
+
+O último trecho corresponde à consulta de Ingresses: não há Ingress
+instalado; o frontend foi acessado diretamente pelo Service via
+`kubectl port-forward`. Os Services da aplicação são `ClusterIP`.
+
+**Verificações funcionais e requisitos:**
+
+| Verificação | Evidência observada |
+|---|---|
+| Imagens públicas do aluno sem build no cluster | Pods temporários com `imagePullPolicy: Always` ficaram `Ready`; backend `igbarretoib/guessgame-backend:k8s-1.0.1` (`sha256:8a85ae2bb3620e613772f48765944e2b9c26d704b65fee308ee95d6f28a5db29`) e frontend `igbarretoib/guessgame-frontend:k8s-1.0.0` (`sha256:209b678b1b0fd4ed90dde3a3216a05ad70bf9f2594b70752ac15175641773bca`) |
+| k3d e distribuição nos nós | Server e agent `Ready`; Pods de teste agendados nos dois nós |
+| Reconciliação | Após remover o Pod de teste, o Deployment criou outro Pod `Ready` |
+| HPA do backend | Sob carga: 1→3 réplicas; após remover a carga e aguardar estabilização: 3→1; consulta atual: `cpu: 1%/50%`, 1 réplica |
+| Persistência | Após reinícios do banco e backend, a partida existente continuou respondendo `Correct`; PVC permaneceu `Bound` |
+| Acesso sem Ingress | `frontend` é `ClusterIP`; fluxo HTTP testado através de `port-forward` |
+
+O `describe hpa` registrou os dois sentidos da escala:
+
+```text
+New size: 3; reason: cpu resource utilization (percentage of request) above target
+New size: 1; reason: All metrics below target
+```
+
+Na auditoria final havia também um Pod `teste-hpa` em estado `Completed`
+(`0/1`), sem carga ativa. Ele não faz parte dos Deployments da aplicação e
+foi preservado por não ser possível confirmar sua origem. Os comandos de
+HPA acima agora usam um nome único por execução e removem apenas o Pod que
+criaram. Neste terminal, `k3d` não está no `PATH`; o cluster existente foi
+consultado pelo contexto `k3d-guessgame-lab` e não foi recriado nesta
+revalidação. Para repetir a criação, siga a instalação/verificação de k3d
+na etapa 1.1 antes de executar a etapa 2.
+
 ---
-
-# Unidade I — infraestrutura com Docker Compose
-
-Esta seção preserva a alternativa Docker Compose da Unidade I para o jogo
-original [fams/guess_game](https://github.com/fams/guess_game). Para a entrega
-Kubernetes da Unidade II, siga o roteiro anterior.
-
-## 1. Arquitetura
-
-| Servico | Funcao | Imagem / build |
-|---|---|---|
-| `database` | PostgreSQL e persistencia das partidas | `POSTGRES_IMAGE` (padrao `postgres:16-alpine`) |
-| `backend` | API Flask; pode ter varias replicas | `guessgame-backend:BACKEND_TAG` |
-| `frontend` | Arquivos React e NGINX como proxy reverso | `guessgame-frontend:FRONTEND_TAG` |
-| `docs` | Site MkDocs servido por NGINX | `guessgame-docs:DOCS_TAG` |
-
-Os servicos `database`, `backend` e `frontend` compartilham a rede bridge `guessgame-network`. O servico `docs` usa a rede default criada pelo Compose, pois nao precisa acessar a API nem o banco.
-
-O navegador acessa a aplicacao em **http://localhost:8080** e a documentacao em **http://localhost:8081**. O NGINX do frontend encaminha `/create`, `/guess/` e `/health` para o servico `backend` pela rede Docker. O NGINX usa DNS interno do Docker e `least_conn` para distribuir requisicoes entre os enderecos associados ao servico.
-
-## 2. Requisitos
-
-- Docker Desktop com Docker Compose v2 (ou Docker Engine e plugin Compose).
-- Git para clonar o repositorio.
-- Portas 8080 e 8081 livres no host.
-
-Nao e necessario instalar Python, Node.js, Flask, React ou PostgreSQL localmente para executar a versao conteinerizada.
-
-## 3. Instalacao e primeira execucao
-
-Se ainda não tiver uma cópia local, clone o repositório e entre na pasta:
-
-```text
-git clone https://github.com/igbarretoIB/Kubernetes_guess_game.git
-cd Kubernetes_guess_game
-```
-
-Crie o arquivo de ambiente somente se ele ainda não existir. No Linux/WSL:
-
-```bash
-test -e .env || cp .env.example .env
-```
-
-No Windows PowerShell:
-
-```powershell
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-```
-
-Em ambos os ambientes:
-
-```text
-docker compose config
-docker compose up --build -d --scale backend=3
-```
-
-O comando `--scale backend=3` cria tres containers para o mesmo servico backend. Nao execute com `container_name` no servico backend: nomes fixos impedem a criacao de varias replicas.
-
-Acompanhe a inicializacao:
-
-```bash
-docker compose ps
-docker compose logs -f backend frontend database
-```
-
-Aguarde os servicos ficarem saudaveis. Acesse:
-
-- Aplicacao: http://localhost:8080
-- Documentacao: http://localhost:8081
-
-## 4. Balanceamento de carga
-
-O servico `backend` nao define `container_name`, permitindo que o Compose crie replicas. Todas as replicas recebem o mesmo conjunto de variaveis de ambiente e conectam-se ao mesmo PostgreSQL. Isso e necessario porque uma requisicao de criacao pode ser atendida por uma replica e a tentativa seguinte por outra.
-
-O NGINX configura o upstream `flask_backend` com `server backend:5000 resolve`, uma zona compartilhada e o resolvedor DNS `127.0.0.11`. A diretiva `resolve` requer NGINX 1.27.3 ou superior; a imagem usada pelo frontend e `nginx:1.28-alpine`. `least_conn` seleciona o destino com menos conexoes ativas entre os servidores conhecidos pelo upstream.
-
-Para alterar a quantidade de replicas sem recriar a infraestrutura inteira:
-
-```bash
-docker compose up -d --scale backend=5
-docker compose ps backend
-```
-
-Para voltar a duas replicas:
-
-```bash
-docker compose up -d --scale backend=2
-```
-
-A escala e horizontal no mesmo host Docker; nao equivale a alta disponibilidade entre maquinas diferentes.
-
-## 5. Persistencia
-
-O volume nomeado `postgres_data` e montado em `/var/lib/postgresql/data`, diretorio de dados do PostgreSQL. Recriar os containers nao remove o volume.
-
-```bash
-docker volume ls
-docker volume inspect <NOME_DO_VOLUME>
-```
-
-**Atencao:** `docker compose down -v` remove os volumes do projeto e apaga os dados persistidos. Para desligar preservando o banco, use `docker compose down` sem `-v`.
-
-## 6. Reinicializacao e healthchecks
-
-Os servicos usam `restart: unless-stopped`. Se o processo principal do container terminar, o Docker tenta reinicia-lo, exceto quando o operador o interrompeu explicitamente. O Compose tambem verifica a disponibilidade do PostgreSQL, da API e dos servidores NGINX. As dependencias `service_healthy` controlam a ordem inicial de subida.
-
-Um healthcheck apenas altera o estado para `healthy` ou `unhealthy`; a politica `restart` nao reinicia um processo que continua ativo, mas cujo healthcheck falha. Para recuperar esse caso automaticamente seria necessario um supervisor/auto-healer externo ou uma estrategia de orquestracao com suporte a substituicao por healthcheck. Nesta entrega, a recuperacao de processos encerrados e automatica; containers persistentemente `unhealthy` devem ser investigados nos logs e reiniciados pelo operador.
-
-```bash
-docker compose ps
-docker compose logs --tail=100 backend
-docker compose restart backend
-```
-
-## 7. Atualizacao de componentes e versoes
-
-As imagens construidas localmente recebem tags configuradas no `.env`. Altere somente a tag do componente que sera reconstruido e execute o build daquele servico. Exemplo para atualizar o backend para `1.1.0`:
-
-```dotenv
-BACKEND_TAG=1.1.0
-```
-
-```bash
-docker compose build backend
-docker compose up -d --no-deps --scale backend=3 backend
-```
-
-Frontend:
-
-```dotenv
-FRONTEND_TAG=1.1.0
-```
-
-```bash
-docker compose build frontend
-docker compose up -d --no-deps frontend
-```
-
-Documentacao:
-
-```dotenv
-DOCS_TAG=1.1.0
-```
-
-```bash
-docker compose build docs
-docker compose up -d --no-deps docs
-```
-
-PostgreSQL usa imagem oficial controlada por `POSTGRES_IMAGE`, por exemplo `postgres:16-alpine`. Para atualizar a versao, altere essa variavel no `.env`, consulte as notas oficiais de migracao do PostgreSQL e faca backup antes da mudanca. Atualizacoes de versao principal do PostgreSQL podem exigir migracao de dados; nao basta trocar a tag e presumir compatibilidade.
-
-Para distribuicao em outra maquina ou em um registry, publique as imagens com tags versionadas e substitua `build` por `image` (ou mantenha ambos durante o desenvolvimento). Configure `BACKEND_IMAGE`, `FRONTEND_IMAGE` e `DOCS_IMAGE` com o endereco completo do registry e execute `docker compose pull` seguido de `docker compose up -d`. Nao use `latest` como unica identificacao de release.
-
-## 8. Validacao funcional
-
-Verifique a configuracao antes de subir:
-
-```bash
-docker compose config
-```
-
-Verifique os containers e suas replicas:
-
-```bash
-docker compose ps
-docker compose ps backend
-```
-
-Verifique a API pelo NGINX (a resposta esperada e `status: ok`):
-
-```bash
-curl http://localhost:8080/health
-```
-
-Verifique a documentacao:
-
-```bash
-curl -I http://localhost:8081
-```
-
-Para validar a persistencia e o balanceamento de forma funcional, crie uma partida pela interface e envie palpites. As requisicoes podem chegar a replicas diferentes; como todas usam o mesmo PostgreSQL, o identificador criado deve continuar valido. A configuracao de balanceamento tambem pode ser inspecionada com `docker compose exec frontend nginx -T`.
-
-Depois de reiniciar ou recriar replicas do backend, aguarde-as ficarem
-`healthy` e confirme `GET /health`. O NGINX consulta novamente o DNS do
-Docker periodicamente (`valid=10s`); uma requisicao imediatamente após a
-troca pode retornar `502` enquanto o endereço upstream antigo é atualizado.
-Se isso acontecer, verifique a saúde das replicas e repita a chamada após a
-atualização, antes de concluir que houve perda de dados.
-
-O teste de reinicializacao deve ser feito em ambiente de desenvolvimento, encerrando o processo principal de apenas uma replica. No ambiente utilizado para validar este projeto, a replica foi identificada pelo PID do host e o processo foi encerrado por um container auxiliar com o namespace de processos do host:
-
-```powershell
-$backendId = (docker compose ps -q backend | Select-Object -First 1).Trim()
-$hostPid = docker inspect $backendId --format '{{.State.Pid}}'
-$backendImage = docker inspect $backendId --format '{{.Config.Image}}'
-
-# Confirme que o PID corresponde ao processo do backend antes de encerrá-lo.
-docker run --rm --pid=host --entrypoint sh $backendImage -c "cat /proc/$hostPid/comm"
-
-# Simula a falha do processo principal da replica selecionada.
-docker run --rm --pid=host --entrypoint sh $backendImage -c "kill -9 $hostPid"
-Start-Sleep -Seconds 10
-
-# O container deve voltar a running e o RestartCount deve aumentar.
-docker inspect $backendId --format 'Status={{.State.Status}} | Restart={{.HostConfig.RestartPolicy.Name}} | RestartCount={{.RestartCount}}'
-```
-
-No teste realizado, a replica voltou a executar, ficou saudável e apresentou `RestartCount=1`. A parada manual por `docker stop` nao e um teste confiavel dessa politica, pois o Docker trata a acao como uma interrupcao solicitada pelo operador. Um healthcheck em estado `unhealthy`, por si so, tambem nao dispara a politica `restart` enquanto o processo principal continuar ativo.
-
-### Resultados observados nesta entrega
-
-| Verificacao | Evidencia | Resultado |
-|---|---|---|
-| Inicializacao dos servicos | PostgreSQL, backend, frontend e documentacao em estado saudavel | Aprovado |
-| Escala do backend | Tres replicas executadas com `docker compose up -d --scale backend=3` | Aprovado |
-| API pelo NGINX | 30 requisicoes `GET /health` respondidas sem falhas | Aprovado |
-| Balanceamento | Logs do NGINX registraram requisicoes encaminhadas aos tres enderecos IP das replicas | Aprovado |
-| Reinicializacao automatica | Replica voltou a `running` e saudavel; contador observado em `RestartCount=1` | Aprovado |
-| Persistencia PostgreSQL | Consulta `COUNT(*)` retornou 8 partidas antes e depois de reiniciar o banco | Aprovado |
-
-Os resultados acima correspondem aos testes executados no ambiente de desenvolvimento desta entrega. O teste de persistencia reiniciou somente o servico `database`; o volume `postgres_data` nao foi removido.
-
-### Kubernetes: execução validada em 18/12/2026
-
-Após a troca do adaptador USB Wi-Fi, o pull de `postgres:16-alpine` pelo
-Docker Hub voltou a funcionar. A validação forçou `imagePullPolicy: Always`
-em Pods temporários para PostgreSQL, backend e frontend; os três foram
-baixados e iniciaram sem rebuild. O `helm upgrade --install` concluiu com
-release `deployed` (revisão 3), os dois nós ficaram `Ready` e o PVC
-permaneceu `Bound`.
-
-O roteiro Kubernetes deste README foi repetido: Pods de teste executaram em
-server e agent; DNS, EndpointSlices, PostgreSQL, API e frontend passaram;
-pela interface no navegador foi criada uma partida e o palpite retornou
-`Correct`; o teste de reconciliação substituiu o Pod; o HPA escalou de 1
-para 3 réplicas sob carga e voltou a 1 depois do cooldown; e a mesma partida
-continuou válida após reiniciar banco e backend. Na persistência, o teste
-esperou os Pods e endpoints estabilizarem antes de repetir o palpite.
-
-O cluster existente e o PVC foram preservados; não foi necessário apagar
-dados para validar os pulls diretos, pois os Pods temporários usaram
-`imagePullPolicy: Always`.
-
-## 9. Encerramento
-
-```bash
-docker compose down
-```
-
-Esse comando remove containers e redes do projeto, preservando o volume do banco.
-
-## 10. Arquivos principais
-
-- `docker-compose.yml`: servicos, redes, volume, healthchecks, tags e dependencias.
-- `backend/Dockerfile`: imagem da API Flask.
-- `frontend/Dockerfile`: build React em Node e servidor NGINX.
-- `frontend/default.conf`: arquivos estaticos, proxy reverso e upstream balanceado.
-- `docs/Dockerfile`: build do MkDocs e servidor da documentacao.
-- `.env.example`: exemplo de configuracao de portas, credenciais e tags.
-- `.dockerignore`: reduz o contexto de build da raiz e exclui arquivos locais, credenciais e ambientes virtuais; mantem `.git` no contexto porque o build da documentacao utiliza o historico para as datas de revisao.
-- `frontend/.dockerignore`: reduz o contexto de build do frontend, excluindo dependencias e artefatos locais.
-
-## 11. Decisoes e limitacoes
-
-- O PostgreSQL e compartilhado pelas replicas Flask para que o estado das partidas nao dependa de uma instancia especifica.
-- O volume nomeado separa os dados persistentes do ciclo de vida dos containers.
-- O NGINX serve o React e encaminha a API, expondo uma unica URL para o navegador.
-- O Compose escala o backend no mesmo host; nao fornece por si so distribuicao multi-host.
-- `restart: unless-stopped` recupera encerramentos de processo, mas nao reinicia containers apenas por estarem `unhealthy`.
-- A troca da tag de imagem do PostgreSQL exige cuidado especial com compatibilidade e backup.
-- As senhas padrao do `.env.example` sao apenas para ambiente local/academico; substitua-as em ambientes compartilhados.
 
 # Documentação MkDocs
 
-O site de documentação reúne o guia do usuário e as regras do jogo, a
-arquitetura, frontend e backend, testes, Docker e Docker Compose. Também
-apresenta guias de Kubernetes, manifestos, kubectl, k3d, Helm e HPA, além dos
+O site apresenta o guia do usuário, a arquitetura da aplicação, os
+componentes Kubernetes, manifestos, kubectl, k3d, Helm e HPA, além dos
 comandos e evidências da construção e dos testes do Guess Game.
 
 Para construir e iniciar **somente a documentação**, execute na raiz de um

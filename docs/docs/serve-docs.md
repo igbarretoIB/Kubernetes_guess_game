@@ -43,7 +43,7 @@ Kubernetes_guess_game/
 │   ├── inicio/
 │   ├── backend/
 │   ├── frontend/
-│   ├── docker/
+│   ├── kubernetes/
 │   ├── nginx/
 │   ├── testes/
 │   ├── assets/

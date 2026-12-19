@@ -31,7 +31,9 @@ Entre suas principais aplicações estão:
 - Diagramas de arquitetura e fluxos de processamento.
 - Referências técnicas para desenvolvedores e usuários.
 
-No projeto Guess Game, o MkDocs é utilizado para transformar os documentos Markdown em um site técnico que apresenta a arquitetura da aplicação, o backend Flask, o frontend React, o banco de dados, o Docker, o NGINX, os testes e os procedimentos de utilização.
+No projeto Guess Game, o MkDocs transforma os documentos Markdown em um site
+técnico que apresenta a arquitetura Kubernetes, o backend Flask, o frontend
+React, o banco de dados, os testes e os procedimentos de utilização.
 
 ### 1.2. Como funciona o MkDocs?
 
@@ -92,9 +94,9 @@ projeto/
 │   │   ├── backend.md
 │   │   └── repository.md
 │   │
-│   ├── docker/
-│   │   ├── docker.md
-│   │   └── docker-compose.md
+│   ├── kubernetes/
+│   │   ├── kubernetes.md
+│   │   └── manifestos.md
 │   │
 │   ├── stylesheets/
 │   ├── javascripts/
@@ -137,10 +139,9 @@ nav:
   - API:
       - Visão geral: api/api.md
       - Endpoints: api/endpoints.md
-  - Docker:
-      - Dockerfiles: docker/dockerfiles.md
-      - Docker Compose: docker/docker-compose.md
-      - Comandos: docker/comandos-docker.md
+  - Kubernetes:
+      - Guia Kubernetes: kubernetes/kubernetes.md
+      - Manifestos: kubernetes/manifestos.md
 ```
 
 Nesse exemplo:
@@ -170,7 +171,6 @@ No Guess Game, a documentação está organizada em áreas como:
 | `api/` | API Flask e seus endpoints |
 | `backend/` | Código e componentes do backend |
 | `frontend/` | React, TypeScript, componentes e navegação |
-| `docker/` | Docker, Dockerfiles e Docker Compose |
 | `kubernetes/` | k3d, kubectl, Helm, manifestos e testes do cluster |
 | `nginx/` | Configuração e funcionamento do NGINX |
 | `testes/` | Testes automatizados e ferramentas |
@@ -203,7 +203,7 @@ site/
 │   └── javascripts/
 ├── api/
 ├── backend/
-├── docker/
+├── kubernetes/
 └── ...
 ```
 
@@ -1362,10 +1362,9 @@ nav:
       - TypeScript: frontend/typescript.md
       - Componentes: frontend/componentes.md
 
-  - Docker:
-      - Introdução: docker/docker-compose.md
-      - Docker Compose: docker/docker-compose.md
-      - Dockerfiles: docker/dockerfiles.md
+  - Kubernetes:
+      - Guia Kubernetes: kubernetes/kubernetes.md
+      - Manifestos: kubernetes/manifestos.md
 
   - Testes:
       - Visão geral: testes/testes.md
@@ -1379,10 +1378,11 @@ Cada item associa um nome apresentado ao usuário ao caminho de um arquivo Markd
 Por exemplo:
 
 ```yaml
-- Docker Compose: docker/docker-compose.md
+- Guia Kubernetes: kubernetes/kubernetes.md
 ```
 
-Significa que o menu apresentará o texto `Docker Compose` e, quando selecionado, abrirá o documento correspondente.
+Significa que o menu apresentará o texto `Guia Kubernetes` e, quando
+selecionado, abrirá o documento correspondente.
 
 A navegação declarada deve apontar para arquivos existentes dentro do diretório de documentação.
 
@@ -1395,26 +1395,24 @@ Cada página é escrita utilizando a sintaxe Markdown.
 Exemplo:
 
 ```markdown
-# Docker Compose
+# Kubernetes no Guess Game
 
 ## 1. Introdução
 
-O Docker Compose é uma ferramenta utilizada
-para definir e executar aplicações compostas
-por múltiplos containers.
+O Kubernetes coordena a execução da aplicação e mantém os recursos
+declarados no cluster.
 
-## 2. Principais elementos
+## 2. Principais recursos
 
+- Deployments
 - Services
-- Networks
-- Volumes
+- PersistentVolumeClaims
 
-## 3. Exemplo de configuração
+## 3. Exemplo de recurso
 
 ```yaml
-services:
-  database:
-    image: postgres:16-alpine
+apiVersion: apps/v1
+kind: Deployment
 ```
 ```
 
@@ -1448,7 +1446,7 @@ Criar ou modificar os arquivos `.md` dentro do diretório de documentação.
 Por exemplo:
 
 ```text
-docs/docker/docker-compose.md
+docs/kubernetes/kubernetes.md
 ```
 
 ### Etapa 2 — Executar o servidor local
@@ -1601,7 +1599,7 @@ Evitar concentrar toda a documentação em um único arquivo.
 - Backend.
 - Frontend.
 - Banco de dados.
-- Docker.
+- Kubernetes.
 - NGINX.
 - Testes.
 

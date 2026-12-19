@@ -10,10 +10,9 @@ O segundo jogador utiliza esse identificador para acessar a partida e tentar des
 
 A cada tentativa incorreta, o sistema informa a quantidade de letras que estão nas posições corretas e a quantidade de letras que pertencem à palavra secreta, mas aparecem em posições diferentes.
 
-O projeto mantém a infraestrutura Docker Compose da Unidade I e uma
-implantação Kubernetes com k3d e Helm para a Unidade II. Em ambas, frontend,
-backend e PostgreSQL compõem o jogo; a documentação MkDocs pode ser
-executada separadamente pelo Docker Compose.
+O projeto disponibiliza o Guess Game em Kubernetes com k3d e Helm. O frontend,
+backend e PostgreSQL compõem a aplicação; a documentação MkDocs é servida
+separadamente em um container NGINX.
 
 Além da aplicação, o repositório contém testes automatizados e uma documentação técnica desenvolvida com MkDocs.
 
@@ -28,9 +27,8 @@ Entre os principais objetivos estão:
 - Separar as regras do jogo da camada de persistência.
 - Permitir diferentes mecanismos de armazenamento.
 - Utilizar React e TypeScript para desenvolver a interface.
-- Conteinerizar os serviços utilizando Docker.
-- Executar a versão da Unidade I com Docker Compose.
-- Orquestrar a versão da Unidade II com k3d, Helm e HPA no backend.
+- Distribuir a aplicação em containers Kubernetes.
+- Orquestrar a aplicação com k3d, Helm e HPA no backend.
 - Disponibilizar a interface e a API por meio do NGINX.
 - Documentar a arquitetura, o código e os procedimentos de utilização.
 - Organizar testes automatizados para o backend e frontend.
@@ -162,10 +160,9 @@ O projeto está organizado em componentes com responsabilidades distintas.
 | Backend | API Flask e regras de processamento |
 | Guess | Lógica de comparação entre senha e palpite |
 | Repository | Abstração dos mecanismos de persistência |
-| PostgreSQL | Armazenamento utilizado pelo Compose e pelo chart Kubernetes |
+| PostgreSQL | Armazenamento das partidas no cluster |
 | NGINX | Disponibilização do frontend e encaminhamento das requisições da API |
-| Docker Compose | Execução da Unidade I e do container de documentação |
-| Kubernetes / k3d | Orquestração da aplicação na Unidade II |
+| Kubernetes / k3d | Orquestração da aplicação |
 | Helm / HPA | Instalação do chart e autoscaling do backend |
 | MkDocs | Geração e disponibilização da documentação técnica |
 
@@ -186,12 +183,6 @@ flowchart TD
     H --> I["Banco de dados"]
 ```
 
-Na configuração Docker Compose, o NGINX do frontend encaminha as chamadas destinadas à API para o serviço `backend`, na porta interna `5000`.
-
-O backend utiliza o serviço `database` para acessar o PostgreSQL.
-
-Os serviços se comunicam por meio da rede interna definida no Docker Compose.
-
 No Kubernetes, o navegador usa um port-forward para o Service `frontend`.
 O ConfigMap do chart configura o NGINX para encaminhar a API ao Service
 `backend:5000`; o backend acessa `database:5432` por Services e DNS do
@@ -208,7 +199,7 @@ A API disponibiliza as seguintes rotas:
 | POST | `/guess/<game_id>` | Enviar e avaliar um palpite |
 | GET | `/health` | Verificar a disponibilidade do backend |
 
-O endpoint `/health` é utilizado também pelo healthcheck configurado no serviço `backend`.
+O endpoint `/health` permite verificar a disponibilidade do backend.
 
 A descrição detalhada dos endpoints está disponível na seção de documentação da API.
 
@@ -241,13 +232,14 @@ Principais tecnologias:
 
 ### 6.3. Infraestrutura
 
-Na implementação conteinerizada do projeto, são utilizados:
+Na implantação da aplicação, são utilizados:
 
-- **Docker:** plataforma para construção e execução de containers.
-- **Docker Compose:** ferramenta para definir e orquestrar os serviços da aplicação.
-- **k3d/k3s e Kubernetes:** cluster e orquestração da Unidade II.
+- **Docker:** runtime dos containers que compõem os nós do k3d; também é usado
+  para construir e servir o container independente da documentação.
+- **k3d/k3s e Kubernetes:** cluster local e orquestração dos componentes da
+  aplicação.
 - **Helm e HPA:** instalação dos recursos e autoscaling do backend.
-- **PostgreSQL:** banco de dados utilizado nas duas configurações.
+- **PostgreSQL:** banco de dados utilizado pela aplicação Kubernetes.
 - **NGINX:** servidor web responsável por disponibilizar o frontend e encaminhar as requisições destinadas à API.
 - **MkDocs:** ferramenta utilizada para gerar a documentação técnica.
 - **Material for MkDocs:** tema utilizado na apresentação da documentação.
@@ -271,23 +263,11 @@ A função `create_app`, localizada em `guess/__init__.py`, seleciona o mecanism
 
 Quando a aplicação não está em modo de teste e não existe uma configuração específica de banco, o mecanismo padrão é o DynamoDB.
 
-Na infraestrutura Docker Compose deste projeto, o backend recebe as seguintes variáveis de ambiente:
-
-```yaml
-FLASK_DB_TYPE: postgres
-FLASK_DB_NAME: guessgame
-FLASK_DB_USER: guessuser
-FLASK_DB_PASSWORD: guesspassword
-FLASK_DB_HOST: database
-```
-
-O prefixo `FLASK_` é removido durante o carregamento das configurações pelo Flask. Assim, `FLASK_DB_TYPE` é disponibilizado como `DB_TYPE`.
-
-Consequentemente, na execução por Docker Compose, o backend utiliza o PostgreSQL.
-O chart Kubernetes também configura `FLASK_DB_TYPE=postgres` e
-`FLASK_DB_HOST=database`; usuário e senha são lidos de um Secret didático.
-O PVC do Kubernetes e o volume nomeado do Compose são armazenamentos
-distintos e não compartilham automaticamente os dados.
+No chart Kubernetes, o backend recebe `FLASK_DB_TYPE=postgres` e
+`FLASK_DB_HOST=database`; o usuário e a senha vêm de um Secret didático.
+O banco armazena os dados em um PVC. O prefixo `FLASK_` é removido durante o
+carregamento das configurações pelo Flask; assim, `FLASK_DB_TYPE` é
+disponibilizado como `DB_TYPE`.
 
 ### 7.2. Responsabilidade do Repository
 
@@ -312,9 +292,9 @@ A organização do código-fonte está dividida em diretórios com responsabilid
 | `repository/` | Implementações dos mecanismos de persistência |
 | `tests/` | Testes automatizados do backend |
 | `docs/` | Documentação técnica e guia de utilização |
-| `backend/` | Dockerfile utilizado na construção da imagem do backend |
-| `docker-compose.yml` | Definição e orquestração dos serviços |
+| `backend/` | Código-fonte do backend Flask |
 | `k8s/guessgame/` | Chart Helm e templates da implantação Kubernetes |
+| `docker-compose.yml` | Construção e execução do serviço independente da documentação |
 | `requirements.txt` | Dependências Python do projeto |
 
 O diretório `docs/` possui sua própria organização, incluindo arquivos Markdown, imagens, configurações do MkDocs, estilos e scripts JavaScript utilizados na documentação.
@@ -355,7 +335,6 @@ A documentação está organizada em seções para apresentar tanto o funcioname
 - **Backend:** estrutura da aplicação Flask, regras e camada de persistência.
 - **API:** descrição dos endpoints e comunicação entre frontend e backend.
 - **Frontend:** componentes React, navegação, JavaScript, TypeScript, HTML e CSS.
-- **Docker:** configuração dos containers, Dockerfiles e Docker Compose.
 - **Kubernetes:** conceitos, manifestos, kubectl, k3d, Helm e testes do cluster.
 - **NGINX:** configuração do servidor web e proxy reverso.
 - **Testes:** ferramentas e testes automatizados.
@@ -363,4 +342,5 @@ A documentação está organizada em seções para apresentar tanto o funcioname
 - **GitHub:** versionamento, repositório e automações.
 - **Referência técnica:** código Python e módulos.
 
-Para obter instruções de instalação, inicialização e utilização da aplicação conteinerizada, consulte o [Guia do Usuário](../guia_do_usuario.md).
+Para obter instruções de instalação, inicialização e utilização da aplicação
+no Kubernetes, consulte o [Guia do Usuário](../guia_do_usuario.md).
